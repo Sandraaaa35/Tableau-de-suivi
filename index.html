@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kando — Tableau Kanban</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Variables de thèmes dynamiques */
+        :root, [data-accent="emerald"] {
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --accent-soft: rgba(16, 185, 129, 0.14);
+            --accent-text: #047857;
+            --accent-ring: rgba(16, 185, 129, 0.35);
+            --board-bg-light: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #062118 0%, #0f172a 55%, #09131c 100%);
+        }
+        [data-accent="blue"] {
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --accent-soft: rgba(59, 130, 246, 0.14);
+            --accent-text: #1d4ed8;
+            --accent-ring: rgba(59, 130, 246, 0.35);
+            --board-bg-light: linear-gradient(135deg, #eff6ff 0%, #eef2ff 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #0b1930 0%, #0f172a 55%, #111827 100%);
+        }
+        [data-accent="violet"] {
+            --accent: #8b5cf6;
+            --accent-hover: #7c3aed;
+            --accent-soft: rgba(139, 92, 246, 0.14);
+            --accent-text: #6d28d9;
+            --accent-ring: rgba(139, 92, 246, 0.35);
+            --board-bg-light: linear-gradient(135deg, #f5f3ff 0%, #fdf4ff 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #1b1130 0%, #0f172a 55%, #181026 100%);
+        }
+        [data-accent="slate"] {
+            --accent: #475569;
+            --accent-hover: #334155;
+            --accent-soft: rgba(71, 85, 105, 0.14);
+            --accent-text: #334155;
+            --accent-ring: rgba(71, 85, 105, 0.35);
+            --board-bg-light: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 50%, #f8fafc 100%);
+            --board-bg-dark: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #020617 100%);
+        }
+        [data-accent="amber"] {
+            --accent: #f59e0b;
+            --accent-hover: #d97706;
+            --accent-soft: rgba(245, 158, 11, 0.16);
+            --accent-text: #b45309;
+            --accent-ring: rgba(245, 158, 11, 0.35);
+            --board-bg-light: linear-gradient(135deg, #fffbeb 0%, #fff7ed 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #241908 0%, #0f172a 55%, #1a140b 100%);
+        }
+        [data-accent="rose"] {
+            --accent: #f43f5e;
+            --accent-hover: #e11d48;
+            --accent-soft: rgba(244, 63, 94, 0.14);
+            --accent-text: #be123c;
+            --accent-ring: rgba(244, 63, 94, 0.35);
+            --board-bg-light: linear-gradient(135deg, #fff1f2 0%, #fdf2f8 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #260d15 0%, #0f172a 55%, #1c0f18 100%);
+        }
+
+        body {
+            background: var(--board-bg-light);
+            transition: background 0.3s ease;
+        }
+        html.dark body {
+            background: var(--board-bg-dark);
+        }
+
+        .accent-bg { background-color: var(--accent); }
+        .accent-bg:hover { background-color: var(--accent-hover); }
+        .accent-soft-bg { background-color: var(--accent-soft); color: var(--accent-text); }
+        html.dark .accent-soft-bg { color: #f8fafc; }
+        .accent-ring:focus { box-shadow: 0 0 0 3px var(--accent-ring); border-color: var(--accent); }
+        .accent-border { border-color: var(--accent); }
+        .accent-text { color: var(--accent); }
+
+        /* Scrollbars fluides et discrets */
+        .board-scroll::-webkit-scrollbar { height: 10px; }
+        .board-scroll::-webkit-scrollbar-track { background: rgba(148, 163, 184, 0.15); border-radius: 999px; margin: 0 16px; }
+        .board-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.4); border-radius: 999px; }
+        .board-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+
+        .col-scroll::-webkit-scrollbar { width: 6px; }
+        .col-scroll::-webkit-scrollbar-track { background: transparent; }
+        .col-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+        .col-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+        /* Effets Drag & Drop */
+        .kanban-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+        }
+        .kanban-card.dragging {
+            opacity: 0.45;
+            transform: rotate(1.5deg) scale(0.98);
+        }
+        .cards-dropzone.drag-over {
+            background-color: var(--accent-soft);
+            outline: 2px dashed var(--accent);
+            outline-offset: -4px;
+            border-radius: 0.75rem;
+        }
+        .drop-indicator {
+            height: 3px;
+            background-color: var(--accent);
+            border-radius: 999px;
+            margin: 2px 0;
+            box-shadow: 0 0 8px var(--accent-ring);
+            pointer-events: none;
+        }
+
+        /* Pastille de thème */
+        .theme-dot.active {
+            box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+        }
+        html.dark .theme-dot.active {
+            box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px var(--accent);
+        }
+    </style>
+</head>
+<body class="font-sans text-slate-800 dark:text-slate-100 min-h-screen flex flex-col overflow-hidden antialiased">
+
+    <!-- EN-TÊTE PRINCIPAL -->
+    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-700/80 shadow-sm">
+        <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo & Titre du tableau éditable -->
+            <div class="flex items-center gap-3 min-w-0 flex-1 sm:flex-initial">
+                <div class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                        <line x1="9" y1="3" x2="9" y2="21"></line>
+                        <line x1="15" y1="3" x2="15" y2="21"></line>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Kando</span>
+                        <span class="text-slate-300 dark:text-slate-600">•</span>
+                        <span id="totalStats" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">0 cartes</span>
+                    </div>
+                    <input
+                        id="boardTitleInput"
+                        type="text"
+                        aria-label="Titre du tableau"
+                        class="text-base sm:text-lg font-extrabold tracking-tight bg-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 px-1.5 -ml-1.5 py-0.5 rounded-lg outline-none accent-ring border border-transparent w-full sm:w-72 md:w-80 truncate"
+                    />
+                </div>
+            </div>
+
+            <!-- Recherche, Filtre et Actions -->
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                <!-- Recherche -->
+                <div class="relative flex-1 sm:flex-initial min-w-[160px]">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input
+                        id="searchInput"
+                        type="text"
+                        placeholder="Rechercher..."
+                        class="w-full sm:w-44 md:w-52 pl-8 pr-7 py-1.5 text-sm rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring transition"
+                    />
+                    <button id="clearSearchBtn" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" title="Effacer">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <!-- Filtre par étiquette -->
+                <select
+                    id="labelFilter"
+                    aria-label="Filtrer par étiquette"
+                    class="py-1.5 px-2.5 text-sm font-medium rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring cursor-pointer"
+                >
+                    <option value="">Toutes étiquettes</option>
+                    <option value="urgent">🔴 Urgent</option>
+                    <option value="progress">🔵 En cours</option>
+                    <option value="review">🟠 À vérifier</option>
+                    <option value="done">🟢 Terminé</option>
+                    <option value="none">⚪ Sans étiquette</option>
+                </select>
+
+                <!-- Sélecteur de thème couleur -->
+                <div class="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" title="Choisir un thème">
+                    <button data-set-theme="emerald" class="theme-dot w-4 h-4 rounded-full bg-emerald-500 transition hover:scale-110" aria-label="Thème Émeraude"></button>
+                    <button data-set-theme="blue" class="theme-dot w-4 h-4 rounded-full bg-blue-500 transition hover:scale-110" aria-label="Thème Bleu"></button>
+                    <button data-set-theme="violet" class="theme-dot w-4 h-4 rounded-full bg-violet-500 transition hover:scale-110" aria-label="Thème Violet"></button>
+                    <button data-set-theme="slate" class="theme-dot w-4 h-4 rounded-full bg-slate-600 transition hover:scale-110" aria-label="Thème Ardoise"></button>
+                    <button data-set-theme="amber" class="theme-dot w-4 h-4 rounded-full bg-amber-500 transition hover:scale-110" aria-label="Thème Ambre"></button>
+                    <button data-set-theme="rose" class="theme-dot w-4 h-4 rounded-full bg-rose-500 transition hover:scale-110" aria-label="Thème Rose"></button>
+                </div>
+
+                <!-- Boutons Import / Export / Mode sombre -->
+                <div class="flex items-center gap-1.5">
+                    <button id="importJsonBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm transition cursor-pointer" title="Importer un fichier JSON">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        <span class="hidden md:inline">Importer</span>
+                    </button>
+                    <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+
+                    <button id="exportJsonBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm transition cursor-pointer" title="Exporter en JSON">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span class="hidden md:inline">JSON</span>
+                    </button>
+
+                    <button id="exportHtmlBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm font-semibold rounded-xl accent-bg text-white shadow-sm transition cursor-pointer" title="Exporter un fichier HTML autonome avec les données actuelles">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                        <span class="hidden md:inline">Export HTML</span>
+                    </button>
+
+                    <button id="darkModeToggle" class="p-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm transition cursor-pointer" title="Basculer mode clair / sombre" aria-label="Basculer mode clair / sombre">
+                        <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ESPACE TABLEAU KANBAN -->
+    <main id="boardContainer" class="flex-1 overflow-x-auto overflow-y-hidden board-scroll px-4 py-4 flex items-start gap-4">
+        <div id="columnsWrapper" class="flex items-start gap-4 h-full"></div>
+
+        <!-- Bouton Ajouter une colonne -->
+        <button
+            id="addColumnBtn"
+            class="shrink-0 w-72 px-4 py-3.5 rounded-2xl border-2 border-dashed border-slate-300/90 dark:border-slate-700 bg-white/40 dark:bg-slate-900/30 hover:bg-white/80 dark:hover:bg-slate-800/60 hover:border-slate-400 dark:hover:border-slate-500 text-slate-600 dark:text-slate-300 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer"
+        >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Ajouter une colonne
+        </button>
+    </main>
+
+    <!-- MODALE CRÉATION / ÉDITION DE CARTE -->
+    <div id="cardModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- En-tête modale -->
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                    <h2 id="cardModalTitle" class="text-base font-bold text-slate-900 dark:text-white">Nouvelle carte</h2>
+                    <p id="cardModalColName" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                </div>
+                <button id="closeCardModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <!-- Corps modale -->
+            <div class="p-5 overflow-y-auto col-scroll space-y-4">
+                <div>
+                    <label for="cardTitleInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Titre *</label>
+                    <input id="cardTitleInput" type="text" placeholder="Ex : 26DEC201 - CLIENT - CLIM" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                </div>
+
+                <div>
+                    <label for="cardDescInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Description</label>
+                    <textarea id="cardDescInput" rows="3" placeholder="Notes, montants, demandes fournisseurs..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring resize-y"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="cardDueDateInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Date d'échéance</label>
+                        <input id="cardDueDateInput" type="date" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                    </div>
+
+                    <div>
+                        <label for="cardMoveColSelect" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Colonne</label>
+                        <select id="cardMoveColSelect" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring cursor-pointer"></select>
+                    </div>
+                </div>
+
+                <!-- Étiquettes -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Étiquettes</label>
+                    <div id="cardLabelsSelector" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Checklist -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Checklist</label>
+                        <span id="modalChecklistProgress" class="text-xs font-semibold text-slate-500 dark:text-slate-400"></span>
+                    </div>
+                    <div id="modalChecklistItems" class="space-y-1.5 mb-2.5"></div>
+                    <div class="flex gap-2">
+                        <input id="newChecklistInput" type="text" placeholder="Ajouter une sous-tâche..." class="flex-1 px-3 py-1.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                        <button type="button" id="addChecklistBtn" class="px-3 py-1.5 text-sm font-semibold rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 transition cursor-pointer">Ajouter</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pied modale -->
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <button type="button" id="deleteCardBtn" class="hidden px-3 py-2 text-sm font-semibold rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer">
+                    Supprimer
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" id="cancelCardModalBtn" class="px-3.5 py-2 text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">Annuler</button>
+                    <button type="button" id="saveCardBtn" class="px-4 py-2 text-sm font-semibold rounded-xl accent-bg text-white shadow-sm transition cursor-pointer">Enregistrer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE COLONNE / CONFIRMATION (sans alert/confirm natifs) -->
+    <div id="dialogModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="dialogTitle" class="text-base font-bold">Confirmation</h3>
+                <button id="closeDialogBtn" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="p-5">
+                <p id="dialogMessage" class="text-sm text-slate-600 dark:text-slate-300 hidden"></p>
+                <div id="dialogInputWrap" class="hidden">
+                    <label for="dialogInput" id="dialogInputLabel" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Nom</label>
+                    <input id="dialogInput" type="text" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button id="cancelDialogBtn" class="px-3.5 py-1.5 text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">Annuler</button>
+                <button id="confirmDialogBtn" class="px-4 py-1.5 text-sm font-semibold rounded-xl accent-bg text-white transition cursor-pointer">Confirmer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none transform translate-y-16 opacity-0 transition-all duration-300">
+        <div id="toastContent" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold shadow-xl flex items-center gap-2"></div>
+    </div>
+
+    <!-- DONNÉES EMBARQUÉES (Utilisé lors de l'export HTML autonome) -->
+    <script id="kando-embedded-data" type="application/json">null</script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const STORAGE_KEY = 'kando_board_state_v2';
+            const DARK_MODE_KEY = 'kando_dark_mode_v2';
+
+            const LABEL_DEFS = {
+                urgent:   { name: 'Urgent',     classes: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border-rose-200 dark:border-rose-500/30', dot: 'bg-rose-500' },
+                progress: { name: 'En cours',   classes: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 border-blue-200 dark:border-blue-500/30', dot: 'bg-blue-500' },
+                review:   { name: 'À vérifier', classes: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-500/30', dot: 'bg-amber-500' },
+                done:     { name: 'Terminé',    classes: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30', dot: 'bg-emerald-500' }
+            };
+
+            const VALID_THEMES = ['emerald', 'blue', 'violet', 'slate', 'amber', 'rose'];
+
+            // Données exactes par défaut issues de kando-tableau (20).json
+            const DEFAULT_DATA = {
+                "title": "Projet Lancement Produit 🚀",
+                "theme": "emerald",
+                "columns": [
+                    {
+                        "id": "col-1",
+                        "title": "DEVIS VB à faire",
+                        "cards": [
+                            { "id": "card-1796826258462", "title": "VIGEON - 19/08/2026 - CLIM", "description": "Demande de prix faite à CLIMSYSTEME", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796896762251-ehtq", "title": "LOUYER - 09/11/2026 - PAC DUO", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796899404915-co0k", "title": "CASTRIC- 20/11/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796899429220-qzh6", "title": "LINTANF - 23/11/2026- CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826098117", "title": "MOAL - 01/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825649454", "title": "BONNEAU -  02/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825658653", "title": "LIVET - 02/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332660581-c5yn", "title": "HENAFF - 14/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797405845963-avao", "title": "ARCHIPEL HABITAT - 10/12/2026 - INCENDIE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797233495192-w0md", "title": "BORGO - 10/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797233586218-egki", "title": "RAIMBAUD - 10/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332316186-tgc0", "title": "POCHE - 15/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332694773-9w12", "title": "POUSSIER -  15/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332711836-y3d1", "title": "HAUTBOIS - 14/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797334214462-scbj", "title": "GOURDIN - 10/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-2",
+                        "title": "DEVIS FF à faire",
+                        "cards": [
+                            { "id": "card-1797404245183-ozcg", "title": "ERBLAND - 15/12/2026 - SDB", "description": "1er: 25h\nvariante : 10h", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796826720758",
+                        "title": "DEVIS en cours VB",
+                        "cards": [
+                            { "id": "card-1796826067911", "title": "26DEC201/202 - DUFEUIL - 04/12/2026", "description": "04/12/2026 :Demande de prix auprès de DAIKIN en cours\n14/12/2026: Retour offre de prix", "labels": ["progress"], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797233642106-g09v", "title": "26DEC203 - CAMPANA - 04/12/2026 - CLIM", "description": "", "labels": ["progress"], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796825624264",
+                        "title": "DEVIS en cours FF",
+                        "cards": []
+                    },
+                    {
+                        "id": "col-1796827076576",
+                        "title": "DEVIS correction à faire",
+                        "cards": [
+                            { "id": "card-1796826746001", "title": "26DEC120 - CAILLOT - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796894968380-5abq", "title": "26DEC218 - MALECOT Mathieu - 10/12/2026 - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797234280281-2m74", "title": "26DEC216 - Indivision BOUGOT - SDB", "description": "10/12/2026 ", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797234297106-tm1x", "title": "26DEC225 - BATARD Olivier - 10/12/2026 - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797234186088-1ijv", "title": "VETIER - CLIM - 26DEC171", "description": "", "labels": [], "dueDate": "2026-12-18", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796825319576",
+                        "title": "Demande Prime à faire",
+                        "cards": []
+                    },
+                    {
+                        "id": "col-1797327570524",
+                        "title": "BON DE CHOIX / REPRISE DEV",
+                        "cards": [
+                            { "id": "card-1797327589412-gyrc", "title": "26OCT137 - FERREIRA JOACHIM", "description": "", "labels": ["done"], "dueDate": "", "checklist": [{ "id": "chk-1797327595312", "text": "CEDEO", "done": true }, { "id": "chk-1797327603368", "text": "POINT P", "done": true }] },
+                            { "id": "card-1797332841538-otf3", "title": "26NOV301 - LE CHENADEC", "description": "", "labels": ["done"], "dueDate": "", "checklist": [{ "id": "chk-1797332867965", "text": "Dépose sol et plomberie clients", "done": true }, { "id": "chk-1797332878272", "text": "OPTION Panneau mural", "done": true }] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796825224051",
+                        "title": "DEVIS à envoyer",
+                        "cards": []
+                    },
+                    {
+                        "id": "col-1796825371641",
+                        "title": "DEVIS envoyer",
+                        "cards": [
+                            { "id": "card-1796825461568", "title": "26DEC103 - ONFROYE Esther - PAC", "description": "", "labels": ["progress"], "dueDate": "", "checklist": [{ "id": "chk-1797233928859", "text": "DEMANDE PRIME", "done": false }] },
+                            { "id": "card-1796825582065", "title": "26DEC126/142 - RICHARD Thierry - CLIM", "description": "\n26DEC142: 7 273.97€\n", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825604865", "text": "Demande prime", "done": true }] },
+                            { "id": "card-1796825683470", "title": "QUET - 26DEC145/164 - CLIM", "description": " 01/12/2026 ", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1797233825877", "text": "DEMANDE PRIME", "done": true }] },
+                            { "id": "card-1797405925099-n9w6", "title": "29NOV090 - MAUCOURANT AMON - Nolwen Morel", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825264739", "title": "26DEC053 - KOUSSOULOS Nicolas - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825274872", "text": "DEMANDE PRIME", "done": true }] },
+                            { "id": "card-1796825331899", "title": "26DEC104 - MONNIER Jean Claude - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825348152", "text": "DEMANDE PRIME", "done": true }] },
+                            { "id": "card-1796826295002", "title": "26DEC088 - SAS BLOAS", "description": "Attente offre de prix PARTEDIS - Paroi de douche le 09/12/2026", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826907170", "title": "26NOV289/311 - AUSSEDAT - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825378296", "title": "26DEC097/093 - CHEREL Nathalie - PAC", "description": "", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825401457", "text": "PROJIPAC", "done": true }] },
+                            { "id": "card-1796826757267", "title": "26NOV298 - BOUGEARD", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826767080", "title": "26NOV307 - LE CHENADEC", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826845964", "title": "26NOV246 - BARBOT", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826851177", "title": "26NOV167  - PIROT", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826862535", "title": "26DEC024 - HOUTTEVILLE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826868283", "title": "26NOV232 - BERARD", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826872185", "title": "26NOV229 - QUERE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826877084", "title": "26NOV312 - DUROC", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826889235", "title": "26DEC070 - BOULENT", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826936042", "title": "26DEC081 - MONTJOIE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826943609", "title": "26DEC031 - ONROY", "description": "", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1797234124871",
+                        "title": "DEVIS REFUSER",
+                        "cards": [
+                            { "id": "card-1796826857788", "title": "26NOV224 - LUCAS", "description": "", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    }
+                ]
+            };
+
+            // État global
+            let state = loadInitialState();
+            let searchQuery = '';
+            let activeLabelFilter = '';
+
+            // État Drag & Drop
+            let dragState = { cardId: null, fromColId: null };
+
+            // État Modale Carte
+            let editingColId = null;
+            let editingCardId = null;
+            let modalLabels = [];
+            let modalChecklist = [];
+
+            // État Modale Dialog
+            let dialogCallback = null;
+
+            // Références DOM
+            const boardTitleInput = document.getElementById('boardTitleInput');
+            const totalStatsEl = document.getElementById('totalStats');
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            const labelFilter = document.getElementById('labelFilter');
+            const columnsWrapper = document.getElementById('columnsWrapper');
+            const addColumnBtn = document.getElementById('addColumnBtn');
+            const importJsonBtn = document.getElementById('importJsonBtn');
+            const importFileInput = document.getElementById('importFileInput');
+            const exportJsonBtn = document.getElementById('exportJsonBtn');
+            const exportHtmlBtn = document.getElementById('exportHtmlBtn');
+            const darkModeToggle = document.getElementById('darkModeToggle');
+
+            // Références Modale Carte
+            const cardModal = document.getElementById('cardModal');
+            const cardModalTitle = document.getElementById('cardModalTitle');
+            const cardModalColName = document.getElementById('cardModalColName');
+            const cardTitleInput = document.getElementById('cardTitleInput');
+            const cardDescInput = document.getElementById('cardDescInput');
+            const cardDueDateInput = document.getElementById('cardDueDateInput');
+            const cardMoveColSelect = document.getElementById('cardMoveColSelect');
+            const cardLabelsSelector = document.getElementById('cardLabelsSelector');
+            const modalChecklistItems = document.getElementById('modalChecklistItems');
+            const modalChecklistProgress = document.getElementById('modalChecklistProgress');
+            const newChecklistInput = document.getElementById('newChecklistInput');
+            const addChecklistBtn = document.getElementById('addChecklistBtn');
+            const deleteCardBtn = document.getElementById('deleteCardBtn');
+            const saveCardBtn = document.getElementById('saveCardBtn');
+
+            // Références Modale Dialog
+            const dialogModal = document.getElementById('dialogModal');
+            const dialogTitle = document.getElementById('dialogTitle');
+            const dialogMessage = document.getElementById('dialogMessage');
+            const dialogInputWrap = document.getElementById('dialogInputWrap');
+            const dialogInputLabel = document.getElementById('dialogInputLabel');
+            const dialogInput = document.getElementById('dialogInput');
+            const confirmDialogBtn = document.getElementById('confirmDialogBtn');
+
+            /* ======================================================================
+               UTILITAIRES & PERSISTANCE
+               ====================================================================== */
+            function uid(prefix) {
+                return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            }
+
+            function normalizeData(raw) {
+                const columns = Array.isArray(raw && raw.columns) ? raw.columns : [];
+                return {
+                    title: typeof raw?.title === 'string' && raw.title.trim() ? raw.title : 'Kando',
+                    theme: VALID_THEMES.includes(raw?.theme) ? raw.theme : 'emerald',
+                    columns: columns.map(col => ({
+                        id: col.id || uid('col'),
+                        title: typeof col.title === 'string' ? col.title : 'Sans titre',
+                        cards: Array.isArray(col.cards) ? col.cards.map(card => ({
+                            id: card.id || uid('card'),
+                            title: typeof card.title === 'string' ? card.title : 'Sans titre',
+                            description: typeof card.description === 'string' ? card.description : '',
+                            labels: Array.isArray(card.labels) ? card.labels.filter(l => typeof l === 'string') : [],
+                            dueDate: typeof card.dueDate === 'string' ? card.dueDate : '',
+                            checklist: Array.isArray(card.checklist) ? card.checklist.map(item => ({
+                                id: item.id || uid('chk'),
+                                text: typeof item.text === 'string' ? item.text : '',
+                                done: Boolean(item.done)
+                            })) : []
+                        })) : []
+                    }))
+                };
+            }
+
+            function loadInitialState() {
+                try {
+                    const embeddedEl = document.getElementById('kando-embedded-data');
+                    if (embeddedEl && embeddedEl.textContent.trim() !== 'null') {
+                        const parsed = JSON.parse(embeddedEl.textContent);
+                        if (parsed && Array.isArray(parsed.columns)) {
+                            const normalized = normalizeData(parsed);
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+                            return normalized;
+                        }
+                    }
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (parsed && Array.isArray(parsed.columns)) {
+                            return normalizeData(parsed);
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Chargement local impossible, utilisation des données par défaut.', e);
+                }
+                return normalizeData(DEFAULT_DATA);
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (e) {
+                    showToast('Erreur de sauvegarde locale', true);
+                }
+            }
+
+            function showToast(message, isError = false) {
+                const toast = document.getElementById('toast');
+                const content = document.getElementById('toastContent');
+                content.textContent = message;
+                content.className = isError
+                    ? 'px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold shadow-xl flex items-center gap-2'
+                    : 'px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold shadow-xl flex items-center gap-2';
+                toast.classList.remove('translate-y-16', 'opacity-0');
+                clearTimeout(showToast._t);
+                showToast._t = setTimeout(() => {
+                    toast.classList.add('translate-y-16', 'opacity-0');
+                }, 2600);
+            }
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function getDueStatus(dateStr) {
+                if (!dateStr) return null;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const due = new Date(dateStr + 'T00:00:00');
+                if (isNaN(due.getTime())) return null;
+                const diffDays = Math.round((due - today) / (1000 * 60 * 60 * 24));
+                const formatted = due.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                if (diffDays < 0) return { label: formatted, cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300', title: 'En retard' };
+                if (diffDays === 0) return { label: "Aujourd'hui", cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300', title: "Échéance aujourd'hui" };
+                if (diffDays <= 2) return { label: formatted, cls: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', title: 'Échéance proche' };
+                return { label: formatted, cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700/70 dark:text-slate-300', title: 'Échéance' };
+            }
+
+            /* ======================================================================
+               THÈME COULEUR & MODE CLAIR / SOMBRE
+               ====================================================================== */
+            function applyTheme(theme) {
+                const t = VALID_THEMES.includes(theme) ? theme : 'emerald';
+                state.theme = t;
+                document.documentElement.setAttribute('data-accent', t);
+                document.querySelectorAll('[data-set-theme]').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.setTheme === t);
+                });
+            }
+
+            function initDarkMode() {
+                const stored = localStorage.getItem(DARK_MODE_KEY);
+                if (stored === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            }
+
+            darkModeToggle.addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                localStorage.setItem(DARK_MODE_KEY, isDark ? 'dark' : 'light');
+            });
+
+            document.querySelectorAll('[data-set-theme]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    applyTheme(btn.dataset.setTheme);
+                    saveState();
+                });
+            });
+
+            /* ======================================================================
+               RENDU DU TABLEAU
+               ====================================================================== */
+            function cardMatchesFilter(card) {
+                const q = searchQuery.toLowerCase().trim();
+                const matchText = !q ||
+                    card.title.toLowerCase().includes(q) ||
+                    card.description.toLowerCase().includes(q);
+                let matchLabel = true;
+                if (activeLabelFilter === 'none') {
+                    matchLabel = card.labels.length === 0;
+                } else if (activeLabelFilter) {
+                    matchLabel = card.labels.includes(activeLabelFilter);
+                }
+                return matchText && matchLabel;
+            }
+
+            function render() {
+                boardTitleInput.value = state.title;
+                document.title = `${state.title} — Kando`;
+
+                let totalCards = 0;
+                let visibleTotal = 0;
+
+                columnsWrapper.innerHTML = '';
+
+                state.columns.forEach(col => {
+                    totalCards += col.cards.length;
+                    const visibleCards = col.cards.filter(cardMatchesFilter);
+                    visibleTotal += visibleCards.length;
+
+                    const colEl = document.createElement('section');
+                    colEl.className = 'shrink-0 w-[305px] max-h-full flex flex-col rounded-2xl bg-slate-100/90 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 shadow-sm backdrop-blur-sm';
+                    colEl.dataset.colId = col.id;
+
+                    // En-tête de colonne
+                    const header = document.createElement('div');
+                    header.className = 'px-3.5 pt-3 pb-2 flex items-center justify-between gap-2';
+                    header.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <h2 class="col-title text-[13.5px] font-bold text-slate-800 dark:text-slate-100 truncate cursor-pointer hover:underline decoration-slate-400 underline-offset-2" title="Cliquer pour renommer">${escapeHtml(col.title)}</h2>
+                            <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${visibleCards.length}${visibleCards.length !== col.cards.length ? '/' + col.cards.length : ''}</span>
+                        </div>
+                        <div class="flex items-center gap-0.5 shrink-0">
+                            <button class="col-rename-btn p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer" title="Renommer la colonne">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                            </button>
+                            <button class="col-delete-btn p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer" title="Supprimer la colonne">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                            </button>
+                        </div>
+                    `;
+
+                    header.querySelector('.col-title').addEventListener('click', () => openRenameColumnDialog(col.id));
+                    header.querySelector('.col-rename-btn').addEventListener('click', () => openRenameColumnDialog(col.id));
+                    header.querySelector('.col-delete-btn').addEventListener('click', () => openDeleteColumnDialog(col.id));
+
+                    // Zone de cartes (dropzone)
+                    const listEl = document.createElement('div');
+                    listEl.className = 'cards-dropzone flex-1 overflow-y-auto col-scroll px-2.5 py-1.5 space-y-2.5 min-h-[56px] transition-colors';
+                    listEl.dataset.colId = col.id;
+
+                    // Événements drag & drop sur la colonne
+                    listEl.addEventListener('dragover', e => handleDragOver(e, listEl));
+                    listEl.addEventListener('dragleave', e => {
+                        if (!listEl.contains(e.relatedTarget)) {
+                            listEl.classList.remove('drag-over');
+                            clearDropIndicator();
+                        }
+                    });
+                    listEl.addEventListener('drop', e => handleDrop(e, col.id, listEl));
+
+                    visibleCards.forEach(card => {
+                        listEl.appendChild(createCardElement(card, col.id));
+                    });
+
+                    // Pied de colonne : Ajouter une carte
+                    const footer = document.createElement('div');
+                    footer.className = 'p-2.5 pt-1.5';
+                    const addBtn = document.createElement('button');
+                    addBtn.className = 'w-full py-2 px-3 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/80 flex items-center gap-1.5 transition cursor-pointer';
+                    addBtn.innerHTML = `
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        Ajouter une carte
+                    `;
+                    addBtn.addEventListener('click', () => openCardModal(col.id, null));
+                    footer.appendChild(addBtn);
+
+                    colEl.appendChild(header);
+                    colEl.appendChild(listEl);
+                    colEl.appendChild(footer);
+                    columnsWrapper.appendChild(colEl);
+                });
+
+                totalStatsEl.textContent = (visibleTotal !== totalCards)
+                    ? `${visibleTotal} / ${totalCards} cartes`
+                    : `${totalCards} carte${totalCards > 1 ? 's' : ''}`;
+            }
+
+            function createCardElement(card, colId) {
+                const el = document.createElement('article');
+                el.className = 'kanban-card group bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 cursor-grab active:cursor-grabbing select-none';
+                el.draggable = true;
+                el.dataset.cardId = card.id;
+
+                // Badges d'étiquettes
+                let labelsHtml = '';
+                if (card.labels && card.labels.length > 0) {
+                    labelsHtml = `<div class="flex flex-wrap gap-1 mb-2">` + card.labels.map(lbl => {
+                        const def = LABEL_DEFS[lbl];
+                        if (!def) return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">${escapeHtml(lbl)}</span>`;
+                        return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${def.classes}">${def.name}</span>`;
+                    }).join('') + `</div>`;
+                }
+
+                // Description courte
+                const descHtml = card.description.trim()
+                    ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(card.description.trim())}</p>`
+                    : '';
+
+                // Checklist & barre de progression
+                let checklistHtml = '';
+                if (card.checklist && card.checklist.length > 0) {
+                    const done = card.checklist.filter(i => i.done).length;
+                    const total = card.checklist.length;
+                    const pct = Math.round((done / total) * 100);
+                    const allDone = done === total;
+                    checklistHtml = `
+                        <div class="mt-2.5">
+                            <div class="flex items-center justify-between text-[11px] font-semibold mb-1 ${allDone ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">
+                                <span class="inline-flex items-center gap-1">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                    ${done}/${total}
+                                </span>
+                                <span>${pct}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-300 ${allDone ? 'bg-emerald-500' : 'accent-bg'}" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // Échéance
+                const due = getDueStatus(card.dueDate);
+                const dueHtml = due
+                    ? `<div class="mt-2.5 flex items-center">
+                        <span title="${due.title}" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg ${due.cls}">
+                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            ${due.label}
+                        </span>
+                    </div>`
+                    : '';
+
+                el.innerHTML = `
+                    ${labelsHtml}
+                    <h3 class="text-[13px] font-semibold text-slate-800 dark:text-slate-100 leading-snug break-words">${escapeHtml(card.title)}</h3>
+                    ${descHtml}
+                    ${checklistHtml}
+                    ${dueHtml}
+                `;
+
+                // Clic pour éditer
+                el.addEventListener('click', () => openCardModal(colId, card.id));
+
+                // Drag & Drop
+                el.addEventListener('dragstart', e => {
+                    dragState.cardId = card.id;
+                    dragState.fromColId = colId;
+                    el.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', card.id);
+                });
+
+                el.addEventListener('dragend', () => {
+                    el.classList.remove('dragging');
+                    document.querySelectorAll('.cards-dropzone').forEach(z => z.classList.remove('drag-over'));
+                    clearDropIndicator();
+                    dragState.cardId = null;
+                    dragState.fromColId = null;
+                });
+
+                return el;
+            }
+
+            /* ======================================================================
+               DRAG & DROP (INTER & INTRA-COLONNES)
+               ====================================================================== */
+            function clearDropIndicator() {
+                document.querySelectorAll('.drop-indicator').forEach(el => el.remove());
+            }
+
+            function getDragAfterElement(container, y) {
+                const draggableElements = [...container.querySelectorAll('.kanban-card:not(.dragging)')];
+                return draggableElements.reduce((closest, child) => {
+                    const box = child.getBoundingClientRect();
+                    const offset = y - box.top - box.height / 2;
+                    if (offset < 0 && offset > closest.offset) {
+                        return { offset, element: child };
+                    }
+                    return closest;
+                }, { offset: Number.NEGATIVE_INFINITY, element: null }).element;
+            }
+
+            function handleDragOver(e, listEl) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                listEl.classList.add('drag-over');
+                clearDropIndicator();
+
+                const afterEl = getDragAfterElement(listEl, e.clientY);
+                const indicator = document.createElement('div');
+                indicator.className = 'drop-indicator';
+                if (afterEl) {
+                    listEl.insertBefore(indicator, afterEl);
+                } else {
+                    listEl.appendChild(indicator);
+                }
+            }
+
+            function handleDrop(e, toColId, listEl) {
+                e.preventDefault();
+                listEl.classList.remove('drag-over');
+                const afterEl = getDragAfterElement(listEl, e.clientY);
+                clearDropIndicator();
+
+                const { cardId, fromColId } = dragState;
+                if (!cardId || !fromColId) return;
+
+                const fromCol = state.columns.find(c => c.id === fromColId);
+                const toCol = state.columns.find(c => c.id === toColId);
+                if (!fromCol || !toCol) return;
+
+                const fromIndex = fromCol.cards.findIndex(c => c.id === cardId);
+                if (fromIndex === -1) return;
+
+                const [movedCard] = fromCol.cards.splice(fromIndex, 1);
+
+                if (afterEl) {
+                    const targetCardId = afterEl.dataset.cardId;
+                    const insertIdx = toCol.cards.findIndex(c => c.id === targetCardId);
+                    if (insertIdx !== -1) {
+                        toCol.cards.splice(insertIdx, 0, movedCard);
+                    } else {
+                        toCol.cards.push(movedCard);
+                    }
+                } else {
+                    toCol.cards.push(movedCard);
+                }
+
+                saveState();
+                render();
+            }
+
+            /* ======================================================================
+               MODALE CARTE
+               ====================================================================== */
+            function openCardModal(colId, cardId) {
+                editingColId = colId;
+                editingCardId = cardId;
+
+                const col = state.columns.find(c => c.id === colId);
+                if (!col) return;
+
+                // Remplir le sélecteur de colonne
+                cardMoveColSelect.innerHTML = state.columns.map(c =>
+                    `<option value="${escapeHtml(c.id)}" ${c.id === colId ? 'selected' : ''}>${escapeHtml(c.title)}</option>`
+                ).join('');
+
+                if (cardId) {
+                    const card = col.cards.find(c => c.id === cardId);
+                    if (!card) return;
+                    cardModalTitle.textContent = 'Modifier la carte';
+                    cardModalColName.textContent = `Dans : ${col.title}`;
+                    cardTitleInput.value = card.title;
+                    cardDescInput.value = card.description;
+                    cardDueDateInput.value = card.dueDate || '';
+                    modalLabels = [...card.labels];
+                    modalChecklist = card.checklist.map(i => ({ ...i }));
+                    deleteCardBtn.classList.remove('hidden');
+                } else {
+                    cardModalTitle.textContent = 'Nouvelle carte';
+                    cardModalColName.textContent = `Ajouter dans : ${col.title}`;
+                    cardTitleInput.value = '';
+                    cardDescInput.value = '';
+                    cardDueDateInput.value = '';
+                    modalLabels = [];
+                    modalChecklist = [];
+                    deleteCardBtn.classList.add('hidden');
+                }
+
+                renderModalLabels();
+                renderModalChecklist();
+
+                cardModal.classList.remove('hidden');
+                cardModal.classList.add('flex');
+                setTimeout(() => cardTitleInput.focus(), 50);
+            }
+
+            function closeCardModal() {
+                cardModal.classList.add('hidden');
+                cardModal.classList.remove('flex');
+                newChecklistInput.value = '';
+            }
+
+            function renderModalLabels() {
+                cardLabelsSelector.innerHTML = Object.entries(LABEL_DEFS).map(([key, def]) => {
+                    const active = modalLabels.includes(key);
+                    return `
+                        <button type="button" data-lbl="${key}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${active ? def.classes + ' ring-2 ring-offset-1 dark:ring-offset-slate-900 ring-current' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100'}">
+                            <span class="w-2 h-2 rounded-full ${def.dot}"></span>
+                            ${def.name}
+                        </button>
+                    `;
+                }).join('');
+
+                cardLabelsSelector.querySelectorAll('[data-lbl]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const lbl = btn.dataset.lbl;
+                        if (modalLabels.includes(lbl)) {
+                            modalLabels = modalLabels.filter(l => l !== lbl);
+                        } else {
+                            modalLabels.push(lbl);
+                        }
+                        renderModalLabels();
+                    });
+                });
+            }
+
+            function renderModalChecklist() {
+                const total = modalChecklist.length;
+                const done = modalChecklist.filter(i => i.done).length;
+                modalChecklistProgress.textContent = total > 0 ? `${done}/${total} (${Math.round((done / total) * 100)}%)` : '';
+
+                modalChecklistItems.innerHTML = modalChecklist.map((item, idx) => `
+                    <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
+                        <input type="checkbox" data-chk-idx="${idx}" ${item.done ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600 cursor-pointer">
+                        <span class="flex-1 text-sm ${item.done ? 'line-through text-slate-400' : ''}">${escapeHtml(item.text)}</span>
+                        <button type="button" data-del-idx="${idx}" class="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer" title="Supprimer">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                `).join('');
+
+                modalChecklistItems.querySelectorAll('[data-chk-idx]').forEach(cb => {
+                    cb.addEventListener('change', () => {
+                        modalChecklist[Number(cb.dataset.chkIdx)].done = cb.checked;
+                        renderModalChecklist();
+                    });
+                });
+
+                modalChecklistItems.querySelectorAll('[data-del-idx]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        modalChecklist.splice(Number(btn.dataset.delIdx), 1);
+                        renderModalChecklist();
+                    });
+                });
+            }
+
+            function addChecklistItemFromInput() {
+                const text = newChecklistInput.value.trim();
+                if (!text) return;
+                modalChecklist.push({ id: uid('chk'), text, done: false });
+                newChecklistInput.value = '';
+                renderModalChecklist();
+                newChecklistInput.focus();
+            }
+
+            addChecklistBtn.addEventListener('click', addChecklistItemFromInput);
+            newChecklistInput.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addChecklistItemFromInput();
+                }
+            });
+
+            saveCardBtn.addEventListener('click', () => {
+                const title = cardTitleInput.value.trim();
+                if (!title) {
+                    cardTitleInput.focus();
+                    showToast('Le titre de la carte est requis', true);
+                    return;
+                }
+
+                const targetColId = cardMoveColSelect.value;
+                const targetCol = state.columns.find(c => c.id === targetColId);
+                const sourceCol = state.columns.find(c => c.id === editingColId);
+                if (!targetCol || !sourceCol) return;
+
+                const cardData = {
+                    id: editingCardId || uid('card'),
+                    title,
+                    description: cardDescInput.value,
+                    labels: [...modalLabels],
+                    dueDate: cardDueDateInput.value,
+                    checklist: modalChecklist.map(i => ({ ...i }))
+                };
+
+                if (editingCardId) {
+                    const idx = sourceCol.cards.findIndex(c => c.id === editingCardId);
+                    if (sourceCol.id === targetCol.id && idx !== -1) {
+                        sourceCol.cards[idx] = cardData;
+                    } else {
+                        if (idx !== -1) sourceCol.cards.splice(idx, 1);
+                        targetCol.cards.push(cardData);
+                    }
+                    showToast('Carte mise à jour');
+                } else {
+                    targetCol.cards.push(cardData);
+                    showToast('Carte ajoutée');
+                }
+
+                saveState();
+                closeCardModal();
+                render();
+            });
+
+            deleteCardBtn.addEventListener('click', () => {
+                if (!editingCardId || !editingColId) return;
+                openDialog({
+                    title: 'Supprimer la carte',
+                    message: 'Voulez-vous vraiment supprimer cette carte définitivement ?',
+                    confirmLabel: 'Supprimer',
+                    onConfirm: () => {
+                        const col = state.columns.find(c => c.id === editingColId);
+                        if (col) {
+                            col.cards = col.cards.filter(c => c.id !== editingCardId);
+                            saveState();
+                            render();
+                            showToast('Carte supprimée');
+                        }
+                        closeCardModal();
+                    }
+                });
+            });
+
+            document.getElementById('closeCardModalBtn').addEventListener('click', closeCardModal);
+            document.getElementById('cancelCardModalBtn').addEventListener('click', closeCardModal);
+            cardModal.addEventListener('click', e => { if (e.target === cardModal) closeCardModal(); });
+
+            /* ======================================================================
+               GESTION DES COLONNES & MODALE DIALOG
+               ====================================================================== */
+            function openDialog({ title, message = '', inputLabel = '', inputValue = '', showInput = false, confirmLabel = 'Confirmer', onConfirm }) {
+                dialogTitle.textContent = title;
+                confirmDialogBtn.textContent = confirmLabel;
+                dialogCallback = onConfirm;
+
+                if (showInput) {
+                    dialogInputWrap.classList.remove('hidden');
+                    dialogMessage.classList.add('hidden');
+                    dialogInputLabel.textContent = inputLabel;
+                    dialogInput.value = inputValue;
+                } else {
+                    dialogInputWrap.classList.add('hidden');
+                    dialogMessage.classList.remove('hidden');
+                    dialogMessage.textContent = message;
+                }
+
+                dialogModal.classList.remove('hidden');
+                dialogModal.classList.add('flex');
+                if (showInput) setTimeout(() => { dialogInput.focus(); dialogInput.select(); }, 50);
+            }
+
+            function closeDialog() {
+                dialogModal.classList.add('hidden');
+                dialogModal.classList.remove('flex');
+                dialogCallback = null;
+            }
+
+            confirmDialogBtn.addEventListener('click', () => {
+                if (dialogCallback) dialogCallback(dialogInput.value.trim());
+                closeDialog();
+            });
+            dialogInput.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    confirmDialogBtn.click();
+                }
+            });
+            document.getElementById('closeDialogBtn').addEventListener('click', closeDialog);
+            document.getElementById('cancelDialogBtn').addEventListener('click', closeDialog);
+            dialogModal.addEventListener('click', e => { if (e.target === dialogModal) closeDialog(); });
+
+            addColumnBtn.addEventListener('click', () => {
+                openDialog({
+                    title: 'Nouvelle colonne',
+                    inputLabel: 'Titre de la colonne',
+                    inputValue: '',
+                    showInput: true,
+                    confirmLabel: 'Ajouter',
+                    onConfirm: val => {
+                        if (!val) return;
+                        state.columns.push({ id: uid('col'), title: val, cards: [] });
+                        saveState();
+                        render();
+                        showToast('Colonne ajoutée');
+                        const container = document.getElementById('boardContainer');
+                        setTimeout(() => { container.scrollTo({ left: container.scrollWidth, behavior: 'smooth' }); }, 50);
+                    }
+                });
+            });
+
+            function openRenameColumnDialog(colId) {
+                const col = state.columns.find(c => c.id === colId);
+                if (!col) return;
+                openDialog({
+                    title: 'Renommer la colonne',
+                    inputLabel: 'Nouveau titre',
+                    inputValue: col.title,
+                    showInput: true,
+                    confirmLabel: 'Renommer',
+                    onConfirm: val => {
+                        if (!val) return;
+                        col.title = val;
+                        saveState();
+                        render();
+                        showToast('Colonne renommée');
+                    }
+                });
+            }
+
+            function openDeleteColumnDialog(colId) {
+                const col = state.columns.find(c => c.id === colId);
+                if (!col) return;
+                openDialog({
+                    title: 'Supprimer la colonne',
+                    message: `Supprimer « ${col.title} » et ses ${col.cards.length} carte(s) ?`,
+                    confirmLabel: 'Supprimer',
+                    onConfirm: () => {
+                        state.columns = state.columns.filter(c => c.id !== colId);
+                        saveState();
+                        render();
+                        showToast('Colonne supprimée');
+                    }
+                });
+            }
+
+            /* ======================================================================
+               TITRE, RECHERCHE & FILTRES
+               ====================================================================== */
+            boardTitleInput.addEventListener('input', () => {
+                state.title = boardTitleInput.value;
+                document.title = `${state.title || 'Kando'} — Kando`;
+                saveState();
+            });
+
+            searchInput.addEventListener('input', () => {
+                searchQuery = searchInput.value;
+                clearSearchBtn.classList.toggle('hidden', !searchQuery);
+                render();
+            });
+
+            clearSearchBtn.addEventListener('click', () => {
+                searchQuery = '';
+                searchInput.value = '';
+                clearSearchBtn.classList.add('hidden');
+                render();
+            });
+
+            labelFilter.addEventListener('change', () => {
+                activeLabelFilter = labelFilter.value;
+                render();
+            });
+
+            /* ======================================================================
+               IMPORT / EXPORT JSON & EXPORT HTML AUTONOME
+               ====================================================================== */
+            function triggerDownload(filename, content, mimeType) {
+                const blob = new Blob([content], { type: mimeType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            }
+
+            exportJsonBtn.addEventListener('click', () => {
+                const json = JSON.stringify(state, null, 2);
+                triggerDownload('kando-tableau.json', json, 'application/json;charset=utf-8');
+                showToast('Export JSON téléchargé');
+            });
+
+            importJsonBtn.addEventListener('click', () => importFileInput.click());
+
+            importFileInput.addEventListener('change', e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    try {
+                        const parsed = JSON.parse(ev.target.result);
+                        if (!parsed || !Array.isArray(parsed.columns)) {
+                            throw new Error('Format invalide');
+                        }
+                        state = normalizeData(parsed);
+                        applyTheme(state.theme);
+                        saveState();
+                        render();
+                        showToast('Tableau JSON importé avec succès');
+                    } catch (err) {
+                        showToast('Fichier JSON invalide', true);
+                    }
+                };
+                reader.readAsText(file, 'utf-8');
+                importFileInput.value = '';
+            });
+
+            exportHtmlBtn.addEventListener('click', () => {
+                try {
+                    const clone = document.documentElement.cloneNode(true);
+                    const dataEl = clone.querySelector('#kando-embedded-data');
+                    if (dataEl) {
+                        dataEl.textContent = JSON.stringify(state).replace(/<\/script>/gi, '<\\/script>');
+                    }
+                    // Réinitialiser la modale si elle était ouverte
+                    const modalClone = clone.querySelector('#cardModal');
+                    if (modalClone) { modalClone.classList.add('hidden'); modalClone.classList.remove('flex'); }
+                    const dialogClone = clone.querySelector('#dialogModal');
+                    if (dialogClone) { dialogClone.classList.add('hidden'); dialogClone.classList.remove('flex'); }
+
+                    const htmlString = '<!DOCTYPE html>\n' + clone.outerHTML;
+                    triggerDownload('kando-tableau.html', htmlString, 'text/html;charset=utf-8');
+                    showToast('Export HTML autonome téléchargé');
+                } catch (err) {
+                    showToast("Erreur lors de l'export HTML", true);
+                }
+            });
+
+            // Raccourci clavier Échap pour fermer les modales
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') {
+                    closeCardModal();
+                    closeDialog();
+                }
+            });
+
+            /* ======================================================================
+               INITIALISATION
+               ====================================================================== */
+            initDarkMode();
+            applyTheme(state.theme);
+            render();
+        })();
+    </script>
+</body>
+</html>
