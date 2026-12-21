@@ -1,0 +1,1349 @@
+
+<!DOCTYPE html>
+<html lang="fr" data-accent="emerald"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tableau de suivi — Kando</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Variables de thèmes dynamiques */
+        :root, [data-accent="emerald"] {
+            --accent: #10b981;
+            --accent-hover: #059669;
+            --accent-soft: rgba(16, 185, 129, 0.14);
+            --accent-text: #047857;
+            --accent-ring: rgba(16, 185, 129, 0.35);
+            --board-bg-light: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #062118 0%, #0f172a 55%, #09131c 100%);
+        }
+        [data-accent="blue"] {
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --accent-soft: rgba(59, 130, 246, 0.14);
+            --accent-text: #1d4ed8;
+            --accent-ring: rgba(59, 130, 246, 0.35);
+            --board-bg-light: linear-gradient(135deg, #eff6ff 0%, #eef2ff 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #0b1930 0%, #0f172a 55%, #111827 100%);
+        }
+        [data-accent="violet"] {
+            --accent: #8b5cf6;
+            --accent-hover: #7c3aed;
+            --accent-soft: rgba(139, 92, 246, 0.14);
+            --accent-text: #6d28d9;
+            --accent-ring: rgba(139, 92, 246, 0.35);
+            --board-bg-light: linear-gradient(135deg, #f5f3ff 0%, #fdf4ff 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #1b1130 0%, #0f172a 55%, #181026 100%);
+        }
+        [data-accent="slate"] {
+            --accent: #475569;
+            --accent-hover: #334155;
+            --accent-soft: rgba(71, 85, 105, 0.14);
+            --accent-text: #334155;
+            --accent-ring: rgba(71, 85, 105, 0.35);
+            --board-bg-light: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 50%, #f8fafc 100%);
+            --board-bg-dark: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #020617 100%);
+        }
+        [data-accent="amber"] {
+            --accent: #f59e0b;
+            --accent-hover: #d97706;
+            --accent-soft: rgba(245, 158, 11, 0.16);
+            --accent-text: #b45309;
+            --accent-ring: rgba(245, 158, 11, 0.35);
+            --board-bg-light: linear-gradient(135deg, #fffbeb 0%, #fff7ed 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #241908 0%, #0f172a 55%, #1a140b 100%);
+        }
+        [data-accent="rose"] {
+            --accent: #f43f5e;
+            --accent-hover: #e11d48;
+            --accent-soft: rgba(244, 63, 94, 0.14);
+            --accent-text: #be123c;
+            --accent-ring: rgba(244, 63, 94, 0.35);
+            --board-bg-light: linear-gradient(135deg, #fff1f2 0%, #fdf2f8 50%, #f1f5f9 100%);
+            --board-bg-dark: linear-gradient(135deg, #260d15 0%, #0f172a 55%, #1c0f18 100%);
+        }
+
+        body {
+            background: var(--board-bg-light);
+            transition: background 0.3s ease;
+        }
+        html.dark body {
+            background: var(--board-bg-dark);
+        }
+
+        .accent-bg { background-color: var(--accent); }
+        .accent-bg:hover { background-color: var(--accent-hover); }
+        .accent-soft-bg { background-color: var(--accent-soft); color: var(--accent-text); }
+        html.dark .accent-soft-bg { color: #f8fafc; }
+        .accent-ring:focus { box-shadow: 0 0 0 3px var(--accent-ring); border-color: var(--accent); }
+        .accent-border { border-color: var(--accent); }
+        .accent-text { color: var(--accent); }
+
+        /* Scrollbars fluides et discrets */
+        .board-scroll::-webkit-scrollbar { height: 10px; }
+        .board-scroll::-webkit-scrollbar-track { background: rgba(148, 163, 184, 0.15); border-radius: 999px; margin: 0 16px; }
+        .board-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.4); border-radius: 999px; }
+        .board-scroll::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+
+        .col-scroll::-webkit-scrollbar { width: 6px; }
+        .col-scroll::-webkit-scrollbar-track { background: transparent; }
+        .col-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 999px; }
+        .col-scroll::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+        /* Effets Drag & Drop */
+        .kanban-card {
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+        }
+        .kanban-card.dragging {
+            opacity: 0.45;
+            transform: rotate(1.5deg) scale(0.98);
+        }
+        .cards-dropzone.drag-over {
+            background-color: var(--accent-soft);
+            outline: 2px dashed var(--accent);
+            outline-offset: -4px;
+            border-radius: 0.75rem;
+        }
+        .drop-indicator {
+            height: 3px;
+            background-color: var(--accent);
+            border-radius: 999px;
+            margin: 2px 0;
+            box-shadow: 0 0 8px var(--accent-ring);
+            pointer-events: none;
+        }
+
+        /* Pastille de thème */
+        .theme-dot.active {
+            box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+        }
+        html.dark .theme-dot.active {
+            box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px var(--accent);
+        }
+
+        /* Correctif défilement haut/bas fluide (page + colonnes) */
+        html, body {
+            min-height: 100vh;
+            height: auto !important;
+            overflow-y: auto !important;
+            overflow-x: hidden;
+        }
+        #boardContainer {
+            height: auto !important;
+            min-height: calc(100vh - 72px);
+            overflow-x: auto;
+            overflow-y: visible !important;
+            align-items: flex-start;
+        }
+        #columnsWrapper {
+            height: auto !important;
+            align-items: flex-start;
+        }
+        #columnsWrapper > section {
+            height: auto !important;
+            max-height: none !important;
+        }
+        .cards-dropzone {
+            overflow-y: visible !important;
+            height: auto !important;
+            padding-bottom: 16px;
+        }
+    </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:Inter, system-ui, -apple-system, sans-serif;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.bottom-5{bottom:1.25rem}.left-2\.5{left:0.625rem}.right-2{right:0.5rem}.right-5{right:1.25rem}.top-0{top:0px}.top-1\/2{top:50%}.z-30{z-index:30}.z-50{z-index:50}.-ml-1\.5{margin-left:-0.375rem}.mb-1\.5{margin-bottom:0.375rem}.mb-2{margin-bottom:0.5rem}.mb-2\.5{margin-bottom:0.625rem}.ml-auto{margin-left:auto}.mb-1{margin-bottom:0.25rem}.mt-1{margin-top:0.25rem}.mt-2\.5{margin-top:0.625rem}.line-clamp-2{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-3\.5{height:0.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-9{height:2.25rem}.h-full{height:100%}.h-1\.5{height:0.375rem}.h-3{height:0.75rem}.h-2{height:0.5rem}.max-h-\[90vh\]{max-height:90vh}.max-h-full{max-height:100%}.min-h-screen{min-height:100vh}.min-h-\[56px\]{min-height:56px}.w-3\.5{width:0.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-72{width:18rem}.w-9{width:2.25rem}.w-full{width:100%}.w-3{width:0.75rem}.w-\[305px\]{width:305px}.w-2{width:0.5rem}.min-w-0{min-width:0px}.min-w-\[160px\]{min-width:160px}.max-w-lg{max-width:32rem}.max-w-sm{max-width:24rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-y-1\/2{--tw-translate-y:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.translate-y-16{--tw-translate-y:4rem;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.transform{transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.cursor-grab{cursor:grab}.select-none{-webkit-user-select:none;user-select:none}.resize-y{resize:vertical}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-end{justify-content:flex-end}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-0\.5{gap:0.125rem}.gap-1{gap:0.25rem}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.overflow-y-hidden{overflow-y:hidden}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.whitespace-pre-line{white-space:pre-line}.break-words{overflow-wrap:break-word}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240 / var(--tw-border-opacity, 1))}.border-slate-200\/80{border-color:rgb(226 232 240 / 0.8)}.border-slate-300\/90{border-color:rgb(203 213 225 / 0.9)}.border-transparent{border-color:transparent}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138 / var(--tw-border-opacity, 1))}.border-blue-200{--tw-border-opacity:1;border-color:rgb(191 219 254 / var(--tw-border-opacity, 1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208 / var(--tw-border-opacity, 1))}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11 / var(--tw-bg-opacity, 1))}.bg-blue-500{--tw-bg-opacity:1;background-color:rgb(59 130 246 / var(--tw-bg-opacity, 1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-rose-500{--tw-bg-opacity:1;background-color:rgb(244 63 94 / var(--tw-bg-opacity, 1))}.bg-slate-100\/90{background-color:rgb(241 245 249 / 0.9)}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-slate-600{--tw-bg-opacity:1;background-color:rgb(71 85 105 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-slate-950\/60{background-color:rgb(2 6 23 / 0.6)}.bg-transparent{background-color:transparent}.bg-violet-500{--tw-bg-opacity:1;background-color:rgb(139 92 246 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-white\/40{background-color:rgb(255 255 255 / 0.4)}.bg-white\/85{background-color:rgb(255 255 255 / 0.85)}.bg-amber-100{--tw-bg-opacity:1;background-color:rgb(254 243 199 / var(--tw-bg-opacity, 1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235 / var(--tw-bg-opacity, 1))}.bg-blue-100{--tw-bg-opacity:1;background-color:rgb(219 234 254 / var(--tw-bg-opacity, 1))}.bg-emerald-100{--tw-bg-opacity:1;background-color:rgb(209 250 229 / var(--tw-bg-opacity, 1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.bg-slate-200\/80{background-color:rgb(226 232 240 / 0.8)}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-5{padding-left:1.25rem;padding-right:1.25rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.pl-8{padding-left:2rem}.pr-7{padding-right:1.75rem}.pb-2{padding-bottom:0.5rem}.pt-1\.5{padding-top:0.375rem}.pt-3{padding-top:0.75rem}.font-sans{font-family:Inter, system-ui, -apple-system, sans-serif}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xs{font-size:0.75rem;line-height:1rem}.text-\[10px\]{font-size:10px}.text-\[13\.5px\]{font-size:13.5px}.text-\[13px\]{font-size:13px}.font-bold{font-weight:700}.font-extrabold{font-weight:800}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-snug{line-height:1.375}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-wider{letter-spacing:0.05em}.text-amber-400{--tw-text-opacity:1;color:rgb(251 191 36 / var(--tw-text-opacity, 1))}.text-rose-600{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59 / var(--tw-text-opacity, 1))}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9 / var(--tw-text-opacity, 1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14 / var(--tw-text-opacity, 1))}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-emerald-600{--tw-text-opacity:1;color:rgb(5 150 105 / var(--tw-text-opacity, 1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.decoration-slate-400{-webkit-text-decoration-color:#94a3b8;text-decoration-color:#94a3b8}.underline-offset-2{text-underline-offset:2px}.antialiased{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}.opacity-0{opacity:0}.opacity-75{opacity:0.75}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-xl{--tw-shadow:0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.outline-none{outline:2px solid transparent;outline-offset:2px}.ring-2{--tw-ring-offset-shadow:var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);--tw-ring-shadow:var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);box-shadow:var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000)}.ring-current{--tw-ring-color:currentColor}.ring-offset-1{--tw-ring-offset-width:1px}.backdrop-blur-md{--tw-backdrop-blur:blur(12px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.backdrop-blur-sm{--tw-backdrop-blur:blur(4px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.transition-colors{transition-property:color, background-color, border-color, fill, stroke, -webkit-text-decoration-color;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, -webkit-text-decoration-color;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-300{transition-duration:300ms}.hover\:scale-110:hover{--tw-scale-x:1.1;--tw-scale-y:1.1;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.hover\:border-slate-400:hover{--tw-border-opacity:1;border-color:rgb(148 163 184 / var(--tw-border-opacity, 1))}.hover\:border-slate-300:hover{--tw-border-opacity:1;border-color:rgb(203 213 225 / var(--tw-border-opacity, 1))}.hover\:bg-rose-50:hover{--tw-bg-opacity:1;background-color:rgb(255 241 242 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-100:hover{--tw-bg-opacity:1;background-color:rgb(241 245 249 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-100\/80:hover{background-color:rgb(241 245 249 / 0.8)}.hover\:bg-slate-300:hover{--tw-bg-opacity:1;background-color:rgb(203 213 225 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-50:hover{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.hover\:bg-white\/80:hover{background-color:rgb(255 255 255 / 0.8)}.hover\:bg-slate-200\/70:hover{background-color:rgb(226 232 240 / 0.7)}.hover\:text-slate-600:hover{--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.hover\:text-rose-600:hover{--tw-text-opacity:1;color:rgb(225 29 72 / var(--tw-text-opacity, 1))}.hover\:text-slate-700:hover{--tw-text-opacity:1;color:rgb(51 65 85 / var(--tw-text-opacity, 1))}.hover\:underline:hover{-webkit-text-decoration-line:underline;text-decoration-line:underline}.hover\:opacity-100:hover{opacity:1}.hover\:shadow-md:hover{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.focus\:bg-white:focus{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.active\:cursor-grabbing:active{cursor:grabbing}.dark\:block:is(.dark *){display:block}.dark\:hidden:is(.dark *){display:none}.dark\:border-slate-700:is(.dark *){--tw-border-opacity:1;border-color:rgb(51 65 85 / var(--tw-border-opacity, 1))}.dark\:border-slate-700\/80:is(.dark *){border-color:rgb(51 65 85 / 0.8)}.dark\:border-slate-800:is(.dark *){--tw-border-opacity:1;border-color:rgb(30 41 59 / var(--tw-border-opacity, 1))}.dark\:border-amber-500\/30:is(.dark *){border-color:rgb(245 158 11 / 0.3)}.dark\:border-blue-500\/30:is(.dark *){border-color:rgb(59 130 246 / 0.3)}.dark\:border-emerald-500\/30:is(.dark *){border-color:rgb(16 185 129 / 0.3)}.dark\:border-slate-700\/70:is(.dark *){border-color:rgb(51 65 85 / 0.7)}.dark\:bg-slate-700:is(.dark *){--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.dark\:bg-slate-800:is(.dark *){--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.dark\:bg-slate-900:is(.dark *){--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.dark\:bg-slate-900\/30:is(.dark *){background-color:rgb(15 23 42 / 0.3)}.dark\:bg-slate-900\/60:is(.dark *){background-color:rgb(15 23 42 / 0.6)}.dark\:bg-slate-900\/85:is(.dark *){background-color:rgb(15 23 42 / 0.85)}.dark\:bg-white:is(.dark *){--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.dark\:bg-amber-500\/15:is(.dark *){background-color:rgb(245 158 11 / 0.15)}.dark\:bg-amber-500\/20:is(.dark *){background-color:rgb(245 158 11 / 0.2)}.dark\:bg-blue-500\/20:is(.dark *){background-color:rgb(59 130 246 / 0.2)}.dark\:bg-emerald-500\/20:is(.dark *){background-color:rgb(16 185 129 / 0.2)}.dark\:bg-slate-700\/70:is(.dark *){background-color:rgb(51 65 85 / 0.7)}.dark\:bg-slate-900\/75:is(.dark *){background-color:rgb(15 23 42 / 0.75)}.dark\:text-rose-400:is(.dark *){--tw-text-opacity:1;color:rgb(251 113 133 / var(--tw-text-opacity, 1))}.dark\:text-slate-100:is(.dark *){--tw-text-opacity:1;color:rgb(241 245 249 / var(--tw-text-opacity, 1))}.dark\:text-slate-300:is(.dark *){--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.dark\:text-slate-400:is(.dark *){--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.dark\:text-slate-500:is(.dark *){--tw-text-opacity:1;color:rgb(100 116 139 / var(--tw-text-opacity, 1))}.dark\:text-slate-600:is(.dark *){--tw-text-opacity:1;color:rgb(71 85 105 / var(--tw-text-opacity, 1))}.dark\:text-slate-900:is(.dark *){--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.dark\:text-white:is(.dark *){--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.dark\:text-amber-300:is(.dark *){--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.dark\:text-blue-300:is(.dark *){--tw-text-opacity:1;color:rgb(147 197 253 / var(--tw-text-opacity, 1))}.dark\:text-emerald-300:is(.dark *){--tw-text-opacity:1;color:rgb(110 231 183 / var(--tw-text-opacity, 1))}.dark\:text-emerald-400:is(.dark *){--tw-text-opacity:1;color:rgb(52 211 153 / var(--tw-text-opacity, 1))}.dark\:ring-offset-slate-900:is(.dark *){--tw-ring-offset-color:#0f172a}.dark\:hover\:border-slate-500:hover:is(.dark *){--tw-border-opacity:1;border-color:rgb(100 116 139 / var(--tw-border-opacity, 1))}.dark\:hover\:border-slate-600:hover:is(.dark *){--tw-border-opacity:1;border-color:rgb(71 85 105 / var(--tw-border-opacity, 1))}.dark\:hover\:bg-rose-950\/50:hover:is(.dark *){background-color:rgb(76 5 25 / 0.5)}.dark\:hover\:bg-slate-600:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(71 85 105 / var(--tw-bg-opacity, 1))}.dark\:hover\:bg-slate-700:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.dark\:hover\:bg-slate-800:hover:is(.dark *){--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.dark\:hover\:bg-slate-800\/60:hover:is(.dark *){background-color:rgb(30 41 59 / 0.6)}.dark\:hover\:bg-slate-800\/80:hover:is(.dark *){background-color:rgb(30 41 59 / 0.8)}.dark\:hover\:bg-rose-950\/40:hover:is(.dark *){background-color:rgb(76 5 25 / 0.4)}.dark\:hover\:text-slate-200:hover:is(.dark *){--tw-text-opacity:1;color:rgb(226 232 240 / var(--tw-text-opacity, 1))}.dark\:hover\:text-rose-400:hover:is(.dark *){--tw-text-opacity:1;color:rgb(251 113 133 / var(--tw-text-opacity, 1))}.dark\:focus\:bg-slate-800:focus:is(.dark *){--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}@media (min-width: 640px){.sm\:flex{display:flex}.sm\:w-44{width:11rem}.sm\:w-72{width:18rem}.sm\:flex-initial{flex:0 1 auto}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:text-lg{font-size:1.125rem;line-height:1.75rem}.sm\:text-sm{font-size:0.875rem;line-height:1.25rem}}@media (min-width: 768px){.md\:inline{display:inline}.md\:w-52{width:13rem}.md\:w-80{width:20rem}}@media (min-width: 1024px){.lg\:w-auto{width:auto}}</style></head>
+<body class="font-sans text-slate-800 dark:text-slate-100 min-h-screen flex flex-col antialiased">
+
+    <!-- EN-TÊTE PRINCIPAL -->
+    <header class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-700/80 shadow-sm">
+        <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo & Titre du tableau éditable -->
+            <div class="flex items-center gap-3 min-w-0 flex-1 sm:flex-initial">
+                <div class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                        <line x1="9" y1="3" x2="9" y2="21"></line>
+                        <line x1="15" y1="3" x2="15" y2="21"></line>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Kando</span>
+                        <span class="text-slate-300 dark:text-slate-600">•</span>
+                        <span id="totalStats" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">0 carte</span>
+                    </div>
+                    <input id="boardTitleInput" type="text" aria-label="Titre du tableau" class="text-base sm:text-lg font-extrabold tracking-tight bg-transparent hover:bg-slate-100/80 dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-800 px-1.5 -ml-1.5 py-0.5 rounded-lg outline-none accent-ring border border-transparent w-full sm:w-72 md:w-80 truncate">
+                </div>
+            </div>
+
+            <!-- Recherche, Filtre et Actions -->
+            <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+                <!-- Recherche -->
+                <div class="relative flex-1 sm:flex-initial min-w-[160px]">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input id="searchInput" type="text" placeholder="Rechercher..." class="w-full sm:w-44 md:w-52 pl-8 pr-7 py-1.5 text-sm rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring transition">
+                    <button id="clearSearchBtn" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hidden" title="Effacer">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+
+                <!-- Filtre par étiquette -->
+                <select id="labelFilter" aria-label="Filtrer par étiquette" class="py-1.5 px-2.5 text-sm font-medium rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring cursor-pointer">
+                    <option value="">Toutes étiquettes</option>
+                    <option value="urgent">🔴 Urgent</option>
+                    <option value="progress">🔵 En cours</option>
+                    <option value="review">🟠 À vérifier</option>
+                    <option value="done">🟢 Terminé</option>
+                    <option value="none">⚪ Sans étiquette</option>
+                </select>
+
+                <!-- Sélecteur de thème couleur -->
+                <div class="hidden sm:flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-slate-100/90 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" title="Choisir un thème">
+                    <button data-set-theme="emerald" class="theme-dot w-4 h-4 rounded-full bg-emerald-500 transition hover:scale-110 active" aria-label="Thème Émeraude"></button>
+                    <button data-set-theme="blue" class="theme-dot w-4 h-4 rounded-full bg-blue-500 transition hover:scale-110" aria-label="Thème Bleu"></button>
+                    <button data-set-theme="violet" class="theme-dot w-4 h-4 rounded-full bg-violet-500 transition hover:scale-110" aria-label="Thème Violet"></button>
+                    <button data-set-theme="slate" class="theme-dot w-4 h-4 rounded-full bg-slate-600 transition hover:scale-110" aria-label="Thème Ardoise"></button>
+                    <button data-set-theme="amber" class="theme-dot w-4 h-4 rounded-full bg-amber-500 transition hover:scale-110" aria-label="Thème Ambre"></button>
+                    <button data-set-theme="rose" class="theme-dot w-4 h-4 rounded-full bg-rose-500 transition hover:scale-110" aria-label="Thème Rose"></button>
+                </div>
+
+                <!-- Boutons Import / Export / Mode sombre -->
+                <div class="flex items-center gap-1.5">
+                    <button id="importJsonBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm transition cursor-pointer" title="Importer un fichier JSON">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                        <span class="hidden md:inline">Importer</span>
+                    </button>
+                    <input type="file" id="importFileInput" accept=".json,application/json" class="hidden">
+
+                    <button id="exportJsonBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm transition cursor-pointer" title="Exporter en JSON">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span class="hidden md:inline">JSON</span>
+                    </button>
+
+                    <button id="exportHtmlBtn" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs sm:text-sm font-semibold rounded-xl accent-bg text-white shadow-sm transition cursor-pointer" title="Exporter un fichier HTML autonome avec les données actuelles">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                        <span class="hidden md:inline">Export HTML</span>
+                    </button>
+
+                    <button id="darkModeToggle" class="p-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 shadow-sm transition cursor-pointer" title="Basculer mode clair / sombre" aria-label="Basculer mode clair / sombre">
+                        <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>
+                        <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ESPACE TABLEAU KANBAN -->
+    <main id="boardContainer" class="flex-1 overflow-x-auto overflow-y-visible board-scroll px-4 py-4 flex items-start gap-4">
+        <div id="columnsWrapper" class="flex items-start gap-4 h-full"></div>
+
+        <!-- Bouton Ajouter une colonne -->
+        <button id="addColumnBtn" class="shrink-0 w-72 px-4 py-3.5 rounded-2xl border-2 border-dashed border-slate-300/90 dark:border-slate-700 bg-white/40 dark:bg-slate-900/30 hover:bg-white/80 dark:hover:bg-slate-800/60 hover:border-slate-400 dark:hover:border-slate-500 text-slate-600 dark:text-slate-300 font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Ajouter une colonne
+        </button>
+    </main>
+
+    <!-- MODALE CRÉATION / ÉDITION DE CARTE -->
+    <div id="cardModal" class="fixed inset-0 z-50 items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm hidden">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+            <!-- En-tête modale -->
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <div>
+                    <h2 id="cardModalTitle" class="text-base font-bold text-slate-900 dark:text-white">Modifier la carte</h2>
+                    <p id="cardModalColName" class="text-xs text-slate-500 dark:text-slate-400">Dans : DEVIS à envoyer</p>
+                </div>
+                <button id="closeCardModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <!-- Corps modale -->
+            <div class="p-5 overflow-y-auto col-scroll space-y-4">
+                <div>
+                    <label for="cardTitleInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Titre *</label>
+                    <input id="cardTitleInput" type="text" placeholder="Ex : 26DEC201 - CLIENT - CLIM" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                </div>
+
+                <div>
+                    <label for="cardDescInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Description</label>
+                    <textarea id="cardDescInput" rows="3" placeholder="Notes, montants, demandes fournisseurs..." class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring resize-y"></textarea>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="cardDueDateInput" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Date d'échéance</label>
+                        <input id="cardDueDateInput" type="date" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                    </div>
+
+                    <div>
+                        <label for="cardMoveColSelect" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Colonne</label>
+                        <select id="cardMoveColSelect" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring cursor-pointer"><option value="col-1">DEVIS VB à faire</option><option value="col-2">DEVIS SDB</option><option value="col-1796826720758">DEVIS en cours PAC</option><option value="col-1796825624264">DEVIS en cours</option><option value="col-1796827076576">DEVIS correction à faire</option><option value="col-1796825319576">Demande Prime à faire</option><option value="col-1797327570524">BON DE CHOIX / REPRISE DEV</option><option value="col-1796825224051" selected="">DEVIS à envoyer</option><option value="col-1796825371641">DEVIS envoyer</option><option value="col-1797234124871">DEVIS REFUSER</option></select>
+                    </div>
+                </div>
+
+                <!-- Étiquettes -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">Étiquettes</label>
+                    <div id="cardLabelsSelector" class="flex flex-wrap gap-2">
+                        <button type="button" data-lbl="urgent" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100">
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                            Urgent
+                        </button>
+                    
+                        <button type="button" data-lbl="progress" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100">
+                            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                            En cours
+                        </button>
+                    
+                        <button type="button" data-lbl="review" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 ring-2 ring-offset-1 dark:ring-offset-slate-900 ring-current">
+                            <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                            À vérifier
+                        </button>
+                    
+                        <button type="button" data-lbl="done" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            Terminé
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Checklist -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Checklist</label>
+                        <span id="modalChecklistProgress" class="text-xs font-semibold text-slate-500 dark:text-slate-400"></span>
+                    </div>
+                    <div id="modalChecklistItems" class="space-y-1.5 mb-2.5"></div>
+                    <div class="flex gap-2">
+                        <input id="newChecklistInput" type="text" placeholder="Ajouter une sous-tâche..." class="flex-1 px-3 py-1.5 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                        <button type="button" id="addChecklistBtn" class="px-3 py-1.5 text-sm font-semibold rounded-xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 transition cursor-pointer">Ajouter</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pied modale -->
+            <div class="px-5 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <button type="button" id="deleteCardBtn" class="px-3 py-2 text-sm font-semibold rounded-xl text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition cursor-pointer">
+                    Supprimer
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" id="cancelCardModalBtn" class="px-3.5 py-2 text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">Annuler</button>
+                    <button type="button" id="saveCardBtn" class="px-4 py-2 text-sm font-semibold rounded-xl accent-bg text-white shadow-sm transition cursor-pointer">Enregistrer</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODALE COLONNE / CONFIRMATION (sans alert/confirm natifs) -->
+    <div id="dialogModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="dialogTitle" class="text-base font-bold">Confirmation</h3>
+                <button id="closeDialogBtn" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="p-5">
+                <p id="dialogMessage" class="text-sm text-slate-600 dark:text-slate-300 hidden"></p>
+                <div id="dialogInputWrap" class="hidden">
+                    <label for="dialogInput" id="dialogInputLabel" class="block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">Nom</label>
+                    <input id="dialogInput" type="text" class="w-full px-3 py-2 text-sm rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 outline-none accent-ring">
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+                <button id="cancelDialogBtn" class="px-3.5 py-1.5 text-sm font-semibold rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer">Annuler</button>
+                <button id="confirmDialogBtn" class="px-4 py-1.5 text-sm font-semibold rounded-xl accent-bg text-white transition cursor-pointer">Confirmer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none transform transition-all duration-300 translate-y-16 opacity-0">
+        <div id="toastContent" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold shadow-xl flex items-center gap-2">Export JSON téléchargé</div>
+    </div>
+
+    <!-- DONNÉES EMBARQUÉES (Utilisé lors de l'export HTML autonome) -->
+    <script id="kando-embedded-data" type="application/json">{"title": "Tableau de suivi", "theme": "emerald", "columns": [{"id": "col-1", "title": "À faire", "cards": []}, {"id": "col-2", "title": "En cours", "cards": []}, {"id": "col-3", "title": "Terminé", "cards": []}]}</script>
+
+    <script>
+        (function () {
+            'use strict';
+
+            const STORAGE_KEY = 'kando_board_state_v2';
+            const DARK_MODE_KEY = 'kando_dark_mode_v2';
+
+            const LABEL_DEFS = {
+                urgent:   { name: 'Urgent',     classes: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300 border-rose-200 dark:border-rose-500/30', dot: 'bg-rose-500' },
+                progress: { name: 'En cours',   classes: 'bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300 border-blue-200 dark:border-blue-500/30', dot: 'bg-blue-500' },
+                review:   { name: 'À vérifier', classes: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border-amber-200 dark:border-amber-500/30', dot: 'bg-amber-500' },
+                done:     { name: 'Terminé',    classes: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30', dot: 'bg-emerald-500' }
+            };
+
+            const VALID_THEMES = ['emerald', 'blue', 'violet', 'slate', 'amber', 'rose'];
+
+            // Données exactes par défaut issues de kando-tableau (20).json
+            const DEFAULT_DATA = {
+                "title": "Projet Lancement Produit 🚀",
+                "theme": "emerald",
+                "columns": [
+                    {
+                        "id": "col-1",
+                        "title": "DEVIS VB à faire",
+                        "cards": [
+                            { "id": "card-1796826258462", "title": "VIGEON - 19/08/2026 - CLIM", "description": "Demande de prix faite à CLIMSYSTEME", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796896762251-ehtq", "title": "LOUYER - 09/11/2026 - PAC DUO", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796899404915-co0k", "title": "CASTRIC- 20/11/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796899429220-qzh6", "title": "LINTANF - 23/11/2026- CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826098117", "title": "MOAL - 01/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825649454", "title": "BONNEAU -  02/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825658653", "title": "LIVET - 02/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332660581-c5yn", "title": "HENAFF - 14/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797405845963-avao", "title": "ARCHIPEL HABITAT - 10/12/2026 - INCENDIE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797233495192-w0md", "title": "BORGO - 10/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797233586218-egki", "title": "RAIMBAUD - 10/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332316186-tgc0", "title": "POCHE - 15/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332694773-9w12", "title": "POUSSIER -  15/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797332711836-y3d1", "title": "HAUTBOIS - 14/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797334214462-scbj", "title": "GOURDIN - 10/12/2026 - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-2",
+                        "title": "DEVIS FF à faire",
+                        "cards": [
+                            { "id": "card-1797404245183-ozcg", "title": "ERBLAND - 15/12/2026 - SDB", "description": "1er: 25h\nvariante : 10h", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796826720758",
+                        "title": "DEVIS en cours VB",
+                        "cards": [
+                            { "id": "card-1796826067911", "title": "26DEC201/202 - DUFEUIL - 04/12/2026", "description": "04/12/2026 :Demande de prix auprès de DAIKIN en cours\n14/12/2026: Retour offre de prix", "labels": ["progress"], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797233642106-g09v", "title": "26DEC203 - CAMPANA - 04/12/2026 - CLIM", "description": "", "labels": ["progress"], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796825624264",
+                        "title": "DEVIS en cours FF",
+                        "cards": []
+                    },
+                    {
+                        "id": "col-1796827076576",
+                        "title": "DEVIS correction à faire",
+                        "cards": [
+                            { "id": "card-1796826746001", "title": "26DEC120 - CAILLOT - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796894968380-5abq", "title": "26DEC218 - MALECOT Mathieu - 10/12/2026 - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797234280281-2m74", "title": "26DEC216 - Indivision BOUGOT - SDB", "description": "10/12/2026 ", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797234297106-tm1x", "title": "26DEC225 - BATARD Olivier - 10/12/2026 - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1797234186088-1ijv", "title": "VETIER - CLIM - 26DEC171", "description": "", "labels": [], "dueDate": "2026-12-18", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796825319576",
+                        "title": "Demande Prime à faire",
+                        "cards": []
+                    },
+                    {
+                        "id": "col-1797327570524",
+                        "title": "BON DE CHOIX / REPRISE DEV",
+                        "cards": [
+                            { "id": "card-1797327589412-gyrc", "title": "26OCT137 - FERREIRA JOACHIM", "description": "", "labels": ["done"], "dueDate": "", "checklist": [{ "id": "chk-1797327595312", "text": "CEDEO", "done": true }, { "id": "chk-1797327603368", "text": "POINT P", "done": true }] },
+                            { "id": "card-1797332841538-otf3", "title": "26NOV301 - LE CHENADEC", "description": "", "labels": ["done"], "dueDate": "", "checklist": [{ "id": "chk-1797332867965", "text": "Dépose sol et plomberie clients", "done": true }, { "id": "chk-1797332878272", "text": "OPTION Panneau mural", "done": true }] }
+                        ]
+                    },
+                    {
+                        "id": "col-1796825224051",
+                        "title": "DEVIS à envoyer",
+                        "cards": []
+                    },
+                    {
+                        "id": "col-1796825371641",
+                        "title": "DEVIS envoyer",
+                        "cards": [
+                            { "id": "card-1796825461568", "title": "26DEC103 - ONFROYE Esther - PAC", "description": "", "labels": ["progress"], "dueDate": "", "checklist": [{ "id": "chk-1797233928859", "text": "DEMANDE PRIME", "done": false }] },
+                            { "id": "card-1796825582065", "title": "26DEC126/142 - RICHARD Thierry - CLIM", "description": "\n26DEC142: 7 273.97€\n", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825604865", "text": "Demande prime", "done": true }] },
+                            { "id": "card-1796825683470", "title": "QUET - 26DEC145/164 - CLIM", "description": " 01/12/2026 ", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1797233825877", "text": "DEMANDE PRIME", "done": true }] },
+                            { "id": "card-1797405925099-n9w6", "title": "29NOV090 - MAUCOURANT AMON - Nolwen Morel", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825264739", "title": "26DEC053 - KOUSSOULOS Nicolas - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825274872", "text": "DEMANDE PRIME", "done": true }] },
+                            { "id": "card-1796825331899", "title": "26DEC104 - MONNIER Jean Claude - CLIM", "description": "", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825348152", "text": "DEMANDE PRIME", "done": true }] },
+                            { "id": "card-1796826295002", "title": "26DEC088 - SAS BLOAS", "description": "Attente offre de prix PARTEDIS - Paroi de douche le 09/12/2026", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826907170", "title": "26NOV289/311 - AUSSEDAT - SDB", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796825378296", "title": "26DEC097/093 - CHEREL Nathalie - PAC", "description": "", "labels": [], "dueDate": "", "checklist": [{ "id": "chk-1796825401457", "text": "PROJIPAC", "done": true }] },
+                            { "id": "card-1796826757267", "title": "26NOV298 - BOUGEARD", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826767080", "title": "26NOV307 - LE CHENADEC", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826845964", "title": "26NOV246 - BARBOT", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826851177", "title": "26NOV167  - PIROT", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826862535", "title": "26DEC024 - HOUTTEVILLE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826868283", "title": "26NOV232 - BERARD", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826872185", "title": "26NOV229 - QUERE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826877084", "title": "26NOV312 - DUROC", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826889235", "title": "26DEC070 - BOULENT", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826936042", "title": "26DEC081 - MONTJOIE", "description": "", "labels": [], "dueDate": "", "checklist": [] },
+                            { "id": "card-1796826943609", "title": "26DEC031 - ONROY", "description": "", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    },
+                    {
+                        "id": "col-1797234124871",
+                        "title": "DEVIS REFUSER",
+                        "cards": [
+                            { "id": "card-1796826857788", "title": "26NOV224 - LUCAS", "description": "", "labels": [], "dueDate": "", "checklist": [] }
+                        ]
+                    }
+                ]
+            };
+
+            // État global
+            let state = loadInitialState();
+            let searchQuery = '';
+            let activeLabelFilter = '';
+
+            // État Drag & Drop
+            let dragState = { cardId: null, fromColId: null };
+
+            // État Modale Carte
+            let editingColId = null;
+            let editingCardId = null;
+            let modalLabels = [];
+            let modalChecklist = [];
+
+            // État Modale Dialog
+            let dialogCallback = null;
+
+            // Références DOM
+            const boardTitleInput = document.getElementById('boardTitleInput');
+            const totalStatsEl = document.getElementById('totalStats');
+            const searchInput = document.getElementById('searchInput');
+            const clearSearchBtn = document.getElementById('clearSearchBtn');
+            const labelFilter = document.getElementById('labelFilter');
+            const columnsWrapper = document.getElementById('columnsWrapper');
+            const addColumnBtn = document.getElementById('addColumnBtn');
+            const importJsonBtn = document.getElementById('importJsonBtn');
+            const importFileInput = document.getElementById('importFileInput');
+            const exportJsonBtn = document.getElementById('exportJsonBtn');
+            const exportHtmlBtn = document.getElementById('exportHtmlBtn');
+            const darkModeToggle = document.getElementById('darkModeToggle');
+
+            // Références Modale Carte
+            const cardModal = document.getElementById('cardModal');
+            const cardModalTitle = document.getElementById('cardModalTitle');
+            const cardModalColName = document.getElementById('cardModalColName');
+            const cardTitleInput = document.getElementById('cardTitleInput');
+            const cardDescInput = document.getElementById('cardDescInput');
+            const cardDueDateInput = document.getElementById('cardDueDateInput');
+            const cardMoveColSelect = document.getElementById('cardMoveColSelect');
+            const cardLabelsSelector = document.getElementById('cardLabelsSelector');
+            const modalChecklistItems = document.getElementById('modalChecklistItems');
+            const modalChecklistProgress = document.getElementById('modalChecklistProgress');
+            const newChecklistInput = document.getElementById('newChecklistInput');
+            const addChecklistBtn = document.getElementById('addChecklistBtn');
+            const deleteCardBtn = document.getElementById('deleteCardBtn');
+            const saveCardBtn = document.getElementById('saveCardBtn');
+
+            // Références Modale Dialog
+            const dialogModal = document.getElementById('dialogModal');
+            const dialogTitle = document.getElementById('dialogTitle');
+            const dialogMessage = document.getElementById('dialogMessage');
+            const dialogInputWrap = document.getElementById('dialogInputWrap');
+            const dialogInputLabel = document.getElementById('dialogInputLabel');
+            const dialogInput = document.getElementById('dialogInput');
+            const confirmDialogBtn = document.getElementById('confirmDialogBtn');
+
+            /* ======================================================================
+               UTILITAIRES & PERSISTANCE
+               ====================================================================== */
+            function uid(prefix) {
+                return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            }
+
+            function normalizeData(raw) {
+                const columns = Array.isArray(raw && raw.columns) ? raw.columns : [];
+                return {
+                    title: typeof raw?.title === 'string' && raw.title.trim() ? raw.title : 'Kando',
+                    theme: VALID_THEMES.includes(raw?.theme) ? raw.theme : 'emerald',
+                    columns: columns.map(col => ({
+                        id: col.id || uid('col'),
+                        title: typeof col.title === 'string' ? col.title : 'Sans titre',
+                        cards: Array.isArray(col.cards) ? col.cards.map(card => ({
+                            id: card.id || uid('card'),
+                            title: typeof card.title === 'string' ? card.title : 'Sans titre',
+                            description: typeof card.description === 'string' ? card.description : '',
+                            labels: Array.isArray(card.labels) ? card.labels.filter(l => typeof l === 'string') : [],
+                            dueDate: typeof card.dueDate === 'string' ? card.dueDate : '',
+                            checklist: Array.isArray(card.checklist) ? card.checklist.map(item => ({
+                                id: item.id || uid('chk'),
+                                text: typeof item.text === 'string' ? item.text : '',
+                                done: Boolean(item.done)
+                            })) : []
+                        })) : []
+                    }))
+                };
+            }
+
+            function loadInitialState() {
+                try {
+                    const embeddedEl = document.getElementById('kando-embedded-data');
+                    if (embeddedEl && embeddedEl.textContent.trim() !== 'null') {
+                        const parsed = JSON.parse(embeddedEl.textContent);
+                        if (parsed && Array.isArray(parsed.columns)) {
+                            const normalized = normalizeData(parsed);
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+                            return normalized;
+                        }
+                    }
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (parsed && Array.isArray(parsed.columns)) {
+                            return normalizeData(parsed);
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Chargement local impossible, utilisation des données par défaut.', e);
+                }
+                return normalizeData(DEFAULT_DATA);
+            }
+
+            function saveState() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                } catch (e) {
+                    showToast('Erreur de sauvegarde locale', true);
+                }
+            }
+
+            function showToast(message, isError = false) {
+                const toast = document.getElementById('toast');
+                const content = document.getElementById('toastContent');
+                content.textContent = message;
+                content.className = isError
+                    ? 'px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold shadow-xl flex items-center gap-2'
+                    : 'px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-semibold shadow-xl flex items-center gap-2';
+                toast.classList.remove('translate-y-16', 'opacity-0');
+                clearTimeout(showToast._t);
+                showToast._t = setTimeout(() => {
+                    toast.classList.add('translate-y-16', 'opacity-0');
+                }, 2600);
+            }
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function getDueStatus(dateStr) {
+                if (!dateStr) return null;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const due = new Date(dateStr + 'T00:00:00');
+                if (isNaN(due.getTime())) return null;
+                const diffDays = Math.round((due - today) / (1000 * 60 * 60 * 24));
+                const formatted = due.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                if (diffDays < 0) return { label: formatted, cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300', title: 'En retard' };
+                if (diffDays === 0) return { label: "Aujourd'hui", cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300', title: "Échéance aujourd'hui" };
+                if (diffDays <= 2) return { label: formatted, cls: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', title: 'Échéance proche' };
+                return { label: formatted, cls: 'bg-slate-100 text-slate-600 dark:bg-slate-700/70 dark:text-slate-300', title: 'Échéance' };
+            }
+
+            /* ======================================================================
+               THÈME COULEUR & MODE CLAIR / SOMBRE
+               ====================================================================== */
+            function applyTheme(theme) {
+                const t = VALID_THEMES.includes(theme) ? theme : 'emerald';
+                state.theme = t;
+                document.documentElement.setAttribute('data-accent', t);
+                document.querySelectorAll('[data-set-theme]').forEach(btn => {
+                    btn.classList.toggle('active', btn.dataset.setTheme === t);
+                });
+            }
+
+            function initDarkMode() {
+                const stored = localStorage.getItem(DARK_MODE_KEY);
+                if (stored === 'dark') {
+                    document.documentElement.classList.add('dark');
+                }
+            }
+
+            darkModeToggle.addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                localStorage.setItem(DARK_MODE_KEY, isDark ? 'dark' : 'light');
+            });
+
+            document.querySelectorAll('[data-set-theme]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    applyTheme(btn.dataset.setTheme);
+                    saveState();
+                });
+            });
+
+            /* ======================================================================
+               RENDU DU TABLEAU
+               ====================================================================== */
+            function cardMatchesFilter(card) {
+                const q = searchQuery.toLowerCase().trim();
+                const matchText = !q ||
+                    card.title.toLowerCase().includes(q) ||
+                    card.description.toLowerCase().includes(q);
+                let matchLabel = true;
+                if (activeLabelFilter === 'none') {
+                    matchLabel = card.labels.length === 0;
+                } else if (activeLabelFilter) {
+                    matchLabel = card.labels.includes(activeLabelFilter);
+                }
+                return matchText && matchLabel;
+            }
+
+            function render() {
+                boardTitleInput.value = state.title;
+                document.title = `${state.title} — Kando`;
+
+                let totalCards = 0;
+                let visibleTotal = 0;
+
+                columnsWrapper.innerHTML = '';
+
+                state.columns.forEach(col => {
+                    totalCards += col.cards.length;
+                    const visibleCards = col.cards.filter(cardMatchesFilter);
+                    visibleTotal += visibleCards.length;
+
+                    const colEl = document.createElement('section');
+                    colEl.className = 'shrink-0 w-[305px] max-h-full flex flex-col rounded-2xl bg-slate-100/90 dark:bg-slate-900/75 border border-slate-200/80 dark:border-slate-700/70 shadow-sm backdrop-blur-sm';
+                    colEl.dataset.colId = col.id;
+
+                    // En-tête de colonne
+                    const header = document.createElement('div');
+                    header.className = 'px-3.5 pt-3 pb-2 flex items-center justify-between gap-2';
+                    header.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <h2 class="col-title text-[13.5px] font-bold text-slate-800 dark:text-slate-100 truncate cursor-pointer hover:underline decoration-slate-400 underline-offset-2" title="Cliquer pour renommer">${escapeHtml(col.title)}</h2>
+                            <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${visibleCards.length}${visibleCards.length !== col.cards.length ? '/' + col.cards.length : ''}</span>
+                        </div>
+                        <div class="flex items-center gap-0.5 shrink-0">
+                            <button class="col-rename-btn p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition cursor-pointer" title="Renommer la colonne">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                            </button>
+                            <button class="col-delete-btn p-1 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer" title="Supprimer la colonne">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg>
+                            </button>
+                        </div>
+                    `;
+
+                    header.querySelector('.col-title').addEventListener('click', () => openRenameColumnDialog(col.id));
+                    header.querySelector('.col-rename-btn').addEventListener('click', () => openRenameColumnDialog(col.id));
+                    header.querySelector('.col-delete-btn').addEventListener('click', () => openDeleteColumnDialog(col.id));
+
+                    // Zone de cartes (dropzone)
+                    const listEl = document.createElement('div');
+                    listEl.className = 'cards-dropzone flex-1 overflow-y-auto col-scroll px-2.5 py-1.5 space-y-2.5 min-h-[56px] transition-colors';
+                    listEl.dataset.colId = col.id;
+
+                    // Événements drag & drop sur la colonne
+                    listEl.addEventListener('dragover', e => handleDragOver(e, listEl));
+                    listEl.addEventListener('dragleave', e => {
+                        if (!listEl.contains(e.relatedTarget)) {
+                            listEl.classList.remove('drag-over');
+                            clearDropIndicator();
+                        }
+                    });
+                    listEl.addEventListener('drop', e => handleDrop(e, col.id, listEl));
+
+                    visibleCards.forEach(card => {
+                        listEl.appendChild(createCardElement(card, col.id));
+                    });
+
+                    // Pied de colonne : Ajouter une carte
+                    const footer = document.createElement('div');
+                    footer.className = 'p-2.5 pt-1.5';
+                    const addBtn = document.createElement('button');
+                    addBtn.className = 'w-full py-2 px-3 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/80 flex items-center gap-1.5 transition cursor-pointer';
+                    addBtn.innerHTML = `
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                        Ajouter une carte
+                    `;
+                    addBtn.addEventListener('click', () => openCardModal(col.id, null));
+                    footer.appendChild(addBtn);
+
+                    colEl.appendChild(header);
+                    colEl.appendChild(listEl);
+                    colEl.appendChild(footer);
+                    columnsWrapper.appendChild(colEl);
+                });
+
+                totalStatsEl.textContent = (visibleTotal !== totalCards)
+                    ? `${visibleTotal} / ${totalCards} cartes`
+                    : `${totalCards} carte${totalCards > 1 ? 's' : ''}`;
+            }
+
+            function createCardElement(card, colId) {
+                const el = document.createElement('article');
+                el.className = 'kanban-card group bg-white dark:bg-slate-800 rounded-xl p-3 border border-slate-200/80 dark:border-slate-700/80 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-600 cursor-grab active:cursor-grabbing select-none';
+                el.draggable = true;
+                el.dataset.cardId = card.id;
+
+                // Badges d'étiquettes
+                let labelsHtml = '';
+                if (card.labels && card.labels.length > 0) {
+                    labelsHtml = `<div class="flex flex-wrap gap-1 mb-2">` + card.labels.map(lbl => {
+                        const def = LABEL_DEFS[lbl];
+                        if (!def) return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">${escapeHtml(lbl)}</span>`;
+                        return `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${def.classes}">${def.name}</span>`;
+                    }).join('') + `</div>`;
+                }
+
+                // Description courte
+                const descHtml = card.description.trim()
+                    ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 whitespace-pre-line">${escapeHtml(card.description.trim())}</p>`
+                    : '';
+
+                // Checklist & barre de progression
+                let checklistHtml = '';
+                if (card.checklist && card.checklist.length > 0) {
+                    const done = card.checklist.filter(i => i.done).length;
+                    const total = card.checklist.length;
+                    const pct = Math.round((done / total) * 100);
+                    const allDone = done === total;
+                    checklistHtml = `
+                        <div class="mt-2.5">
+                            <div class="flex items-center justify-between text-[11px] font-semibold mb-1 ${allDone ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}">
+                                <span class="inline-flex items-center gap-1">
+                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+                                    ${done}/${total}
+                                </span>
+                                <span>${pct}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-200/80 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-300 ${allDone ? 'bg-emerald-500' : 'accent-bg'}" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // Échéance
+                const due = getDueStatus(card.dueDate);
+                const dueHtml = due
+                    ? `<div class="mt-2.5 flex items-center">
+                        <span title="${due.title}" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-lg ${due.cls}">
+                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                            ${due.label}
+                        </span>
+                    </div>`
+                    : '';
+
+                el.innerHTML = `
+                    ${labelsHtml}
+                    <h3 class="text-[13px] font-semibold text-slate-800 dark:text-slate-100 leading-snug break-words">${escapeHtml(card.title)}</h3>
+                    ${descHtml}
+                    ${checklistHtml}
+                    ${dueHtml}
+                `;
+
+                // Clic pour éditer
+                el.addEventListener('click', () => openCardModal(colId, card.id));
+
+                // Drag & Drop
+                el.addEventListener('dragstart', e => {
+                    dragState.cardId = card.id;
+                    dragState.fromColId = colId;
+                    el.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', card.id);
+                });
+
+                el.addEventListener('dragend', () => {
+                    el.classList.remove('dragging');
+                    document.querySelectorAll('.cards-dropzone').forEach(z => z.classList.remove('drag-over'));
+                    clearDropIndicator();
+                    dragState.cardId = null;
+                    dragState.fromColId = null;
+                });
+
+                return el;
+            }
+
+            /* ======================================================================
+               DRAG & DROP (INTER & INTRA-COLONNES)
+               ====================================================================== */
+            function clearDropIndicator() {
+                document.querySelectorAll('.drop-indicator').forEach(el => el.remove());
+            }
+
+            function getDragAfterElement(container, y) {
+                const draggableElements = [...container.querySelectorAll('.kanban-card:not(.dragging)')];
+                return draggableElements.reduce((closest, child) => {
+                    const box = child.getBoundingClientRect();
+                    const offset = y - box.top - box.height / 2;
+                    if (offset < 0 && offset > closest.offset) {
+                        return { offset, element: child };
+                    }
+                    return closest;
+                }, { offset: Number.NEGATIVE_INFINITY, element: null }).element;
+            }
+
+            function handleDragOver(e, listEl) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                listEl.classList.add('drag-over');
+                clearDropIndicator();
+
+                const afterEl = getDragAfterElement(listEl, e.clientY);
+                const indicator = document.createElement('div');
+                indicator.className = 'drop-indicator';
+                if (afterEl) {
+                    listEl.insertBefore(indicator, afterEl);
+                } else {
+                    listEl.appendChild(indicator);
+                }
+            }
+
+            function handleDrop(e, toColId, listEl) {
+                e.preventDefault();
+                listEl.classList.remove('drag-over');
+                const afterEl = getDragAfterElement(listEl, e.clientY);
+                clearDropIndicator();
+
+                const { cardId, fromColId } = dragState;
+                if (!cardId || !fromColId) return;
+
+                const fromCol = state.columns.find(c => c.id === fromColId);
+                const toCol = state.columns.find(c => c.id === toColId);
+                if (!fromCol || !toCol) return;
+
+                const fromIndex = fromCol.cards.findIndex(c => c.id === cardId);
+                if (fromIndex === -1) return;
+
+                const [movedCard] = fromCol.cards.splice(fromIndex, 1);
+
+                if (afterEl) {
+                    const targetCardId = afterEl.dataset.cardId;
+                    const insertIdx = toCol.cards.findIndex(c => c.id === targetCardId);
+                    if (insertIdx !== -1) {
+                        toCol.cards.splice(insertIdx, 0, movedCard);
+                    } else {
+                        toCol.cards.push(movedCard);
+                    }
+                } else {
+                    toCol.cards.push(movedCard);
+                }
+
+                saveState();
+                render();
+            }
+
+            /* ======================================================================
+               MODALE CARTE
+               ====================================================================== */
+            function openCardModal(colId, cardId) {
+                editingColId = colId;
+                editingCardId = cardId;
+
+                const col = state.columns.find(c => c.id === colId);
+                if (!col) return;
+
+                // Remplir le sélecteur de colonne
+                cardMoveColSelect.innerHTML = state.columns.map(c =>
+                    `<option value="${escapeHtml(c.id)}" ${c.id === colId ? 'selected' : ''}>${escapeHtml(c.title)}</option>`
+                ).join('');
+
+                if (cardId) {
+                    const card = col.cards.find(c => c.id === cardId);
+                    if (!card) return;
+                    cardModalTitle.textContent = 'Modifier la carte';
+                    cardModalColName.textContent = `Dans : ${col.title}`;
+                    cardTitleInput.value = card.title;
+                    cardDescInput.value = card.description;
+                    cardDueDateInput.value = card.dueDate || '';
+                    modalLabels = [...card.labels];
+                    modalChecklist = card.checklist.map(i => ({ ...i }));
+                    deleteCardBtn.classList.remove('hidden');
+                } else {
+                    cardModalTitle.textContent = 'Nouvelle carte';
+                    cardModalColName.textContent = `Ajouter dans : ${col.title}`;
+                    cardTitleInput.value = '';
+                    cardDescInput.value = '';
+                    cardDueDateInput.value = '';
+                    modalLabels = [];
+                    modalChecklist = [];
+                    deleteCardBtn.classList.add('hidden');
+                }
+
+                renderModalLabels();
+                renderModalChecklist();
+
+                cardModal.classList.remove('hidden');
+                cardModal.classList.add('flex');
+                setTimeout(() => cardTitleInput.focus(), 50);
+            }
+
+            function closeCardModal() {
+                cardModal.classList.add('hidden');
+                cardModal.classList.remove('flex');
+                newChecklistInput.value = '';
+            }
+
+            function renderModalLabels() {
+                cardLabelsSelector.innerHTML = Object.entries(LABEL_DEFS).map(([key, def]) => {
+                    const active = modalLabels.includes(key);
+                    return `
+                        <button type="button" data-lbl="${key}" class="px-2.5 py-1 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${active ? def.classes + ' ring-2 ring-offset-1 dark:ring-offset-slate-900 ring-current' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 opacity-75 hover:opacity-100'}">
+                            <span class="w-2 h-2 rounded-full ${def.dot}"></span>
+                            ${def.name}
+                        </button>
+                    `;
+                }).join('');
+
+                cardLabelsSelector.querySelectorAll('[data-lbl]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const lbl = btn.dataset.lbl;
+                        if (modalLabels.includes(lbl)) {
+                            modalLabels = modalLabels.filter(l => l !== lbl);
+                        } else {
+                            modalLabels.push(lbl);
+                        }
+                        renderModalLabels();
+                    });
+                });
+            }
+
+            function renderModalChecklist() {
+                const total = modalChecklist.length;
+                const done = modalChecklist.filter(i => i.done).length;
+                modalChecklistProgress.textContent = total > 0 ? `${done}/${total} (${Math.round((done / total) * 100)}%)` : '';
+
+                modalChecklistItems.innerHTML = modalChecklist.map((item, idx) => `
+                    <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700">
+                        <input type="checkbox" data-chk-idx="${idx}" ${item.done ? 'checked' : ''} class="w-4 h-4 rounded accent-emerald-600 cursor-pointer">
+                        <span class="flex-1 text-sm ${item.done ? 'line-through text-slate-400' : ''}">${escapeHtml(item.text)}</span>
+                        <button type="button" data-del-idx="${idx}" class="p-1 text-slate-400 hover:text-rose-500 transition cursor-pointer" title="Supprimer">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    </div>
+                `).join('');
+
+                modalChecklistItems.querySelectorAll('[data-chk-idx]').forEach(cb => {
+                    cb.addEventListener('change', () => {
+                        modalChecklist[Number(cb.dataset.chkIdx)].done = cb.checked;
+                        renderModalChecklist();
+                    });
+                });
+
+                modalChecklistItems.querySelectorAll('[data-del-idx]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        modalChecklist.splice(Number(btn.dataset.delIdx), 1);
+                        renderModalChecklist();
+                    });
+                });
+            }
+
+            function addChecklistItemFromInput() {
+                const text = newChecklistInput.value.trim();
+                if (!text) return;
+                modalChecklist.push({ id: uid('chk'), text, done: false });
+                newChecklistInput.value = '';
+                renderModalChecklist();
+                newChecklistInput.focus();
+            }
+
+            addChecklistBtn.addEventListener('click', addChecklistItemFromInput);
+            newChecklistInput.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addChecklistItemFromInput();
+                }
+            });
+
+            saveCardBtn.addEventListener('click', () => {
+                const title = cardTitleInput.value.trim();
+                if (!title) {
+                    cardTitleInput.focus();
+                    showToast('Le titre de la carte est requis', true);
+                    return;
+                }
+
+                const targetColId = cardMoveColSelect.value;
+                const targetCol = state.columns.find(c => c.id === targetColId);
+                const sourceCol = state.columns.find(c => c.id === editingColId);
+                if (!targetCol || !sourceCol) return;
+
+                const cardData = {
+                    id: editingCardId || uid('card'),
+                    title,
+                    description: cardDescInput.value,
+                    labels: [...modalLabels],
+                    dueDate: cardDueDateInput.value,
+                    checklist: modalChecklist.map(i => ({ ...i }))
+                };
+
+                if (editingCardId) {
+                    const idx = sourceCol.cards.findIndex(c => c.id === editingCardId);
+                    if (sourceCol.id === targetCol.id && idx !== -1) {
+                        sourceCol.cards[idx] = cardData;
+                    } else {
+                        if (idx !== -1) sourceCol.cards.splice(idx, 1);
+                        targetCol.cards.push(cardData);
+                    }
+                    showToast('Carte mise à jour');
+                } else {
+                    targetCol.cards.push(cardData);
+                    showToast('Carte ajoutée');
+                }
+
+                saveState();
+                closeCardModal();
+                render();
+            });
+
+            deleteCardBtn.addEventListener('click', () => {
+                if (!editingCardId || !editingColId) return;
+                openDialog({
+                    title: 'Supprimer la carte',
+                    message: 'Voulez-vous vraiment supprimer cette carte définitivement ?',
+                    confirmLabel: 'Supprimer',
+                    onConfirm: () => {
+                        const col = state.columns.find(c => c.id === editingColId);
+                        if (col) {
+                            col.cards = col.cards.filter(c => c.id !== editingCardId);
+                            saveState();
+                            render();
+                            showToast('Carte supprimée');
+                        }
+                        closeCardModal();
+                    }
+                });
+            });
+
+            document.getElementById('closeCardModalBtn').addEventListener('click', closeCardModal);
+            document.getElementById('cancelCardModalBtn').addEventListener('click', closeCardModal);
+            cardModal.addEventListener('click', e => { if (e.target === cardModal) closeCardModal(); });
+
+            /* ======================================================================
+               GESTION DES COLONNES & MODALE DIALOG
+               ====================================================================== */
+            function openDialog({ title, message = '', inputLabel = '', inputValue = '', showInput = false, confirmLabel = 'Confirmer', onConfirm }) {
+                dialogTitle.textContent = title;
+                confirmDialogBtn.textContent = confirmLabel;
+                dialogCallback = onConfirm;
+
+                if (showInput) {
+                    dialogInputWrap.classList.remove('hidden');
+                    dialogMessage.classList.add('hidden');
+                    dialogInputLabel.textContent = inputLabel;
+                    dialogInput.value = inputValue;
+                } else {
+                    dialogInputWrap.classList.add('hidden');
+                    dialogMessage.classList.remove('hidden');
+                    dialogMessage.textContent = message;
+                }
+
+                dialogModal.classList.remove('hidden');
+                dialogModal.classList.add('flex');
+                if (showInput) setTimeout(() => { dialogInput.focus(); dialogInput.select(); }, 50);
+            }
+
+            function closeDialog() {
+                dialogModal.classList.add('hidden');
+                dialogModal.classList.remove('flex');
+                dialogCallback = null;
+            }
+
+            confirmDialogBtn.addEventListener('click', () => {
+                if (dialogCallback) dialogCallback(dialogInput.value.trim());
+                closeDialog();
+            });
+            dialogInput.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    confirmDialogBtn.click();
+                }
+            });
+            document.getElementById('closeDialogBtn').addEventListener('click', closeDialog);
+            document.getElementById('cancelDialogBtn').addEventListener('click', closeDialog);
+            dialogModal.addEventListener('click', e => { if (e.target === dialogModal) closeDialog(); });
+
+            addColumnBtn.addEventListener('click', () => {
+                openDialog({
+                    title: 'Nouvelle colonne',
+                    inputLabel: 'Titre de la colonne',
+                    inputValue: '',
+                    showInput: true,
+                    confirmLabel: 'Ajouter',
+                    onConfirm: val => {
+                        if (!val) return;
+                        state.columns.push({ id: uid('col'), title: val, cards: [] });
+                        saveState();
+                        render();
+                        showToast('Colonne ajoutée');
+                        const container = document.getElementById('boardContainer');
+                        setTimeout(() => { container.scrollTo({ left: container.scrollWidth, behavior: 'smooth' }); }, 50);
+                    }
+                });
+            });
+
+            function openRenameColumnDialog(colId) {
+                const col = state.columns.find(c => c.id === colId);
+                if (!col) return;
+                openDialog({
+                    title: 'Renommer la colonne',
+                    inputLabel: 'Nouveau titre',
+                    inputValue: col.title,
+                    showInput: true,
+                    confirmLabel: 'Renommer',
+                    onConfirm: val => {
+                        if (!val) return;
+                        col.title = val;
+                        saveState();
+                        render();
+                        showToast('Colonne renommée');
+                    }
+                });
+            }
+
+            function openDeleteColumnDialog(colId) {
+                const col = state.columns.find(c => c.id === colId);
+                if (!col) return;
+                openDialog({
+                    title: 'Supprimer la colonne',
+                    message: `Supprimer « ${col.title} » et ses ${col.cards.length} carte(s) ?`,
+                    confirmLabel: 'Supprimer',
+                    onConfirm: () => {
+                        state.columns = state.columns.filter(c => c.id !== colId);
+                        saveState();
+                        render();
+                        showToast('Colonne supprimée');
+                    }
+                });
+            }
+
+            /* ======================================================================
+               TITRE, RECHERCHE & FILTRES
+               ====================================================================== */
+            boardTitleInput.addEventListener('input', () => {
+                state.title = boardTitleInput.value;
+                document.title = `${state.title || 'Kando'} — Kando`;
+                saveState();
+            });
+
+            searchInput.addEventListener('input', () => {
+                searchQuery = searchInput.value;
+                clearSearchBtn.classList.toggle('hidden', !searchQuery);
+                render();
+            });
+
+            clearSearchBtn.addEventListener('click', () => {
+                searchQuery = '';
+                searchInput.value = '';
+                clearSearchBtn.classList.add('hidden');
+                render();
+            });
+
+            labelFilter.addEventListener('change', () => {
+                activeLabelFilter = labelFilter.value;
+                render();
+            });
+
+            /* ======================================================================
+               IMPORT / EXPORT JSON & EXPORT HTML AUTONOME
+               ====================================================================== */
+            function triggerDownload(filename, content, mimeType) {
+                const blob = new Blob([content], { type: mimeType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            }
+
+            exportJsonBtn.addEventListener('click', () => {
+                const json = JSON.stringify(state, null, 2);
+                triggerDownload('kando-tableau.json', json, 'application/json;charset=utf-8');
+                showToast('Export JSON téléchargé');
+            });
+
+            importJsonBtn.addEventListener('click', () => importFileInput.click());
+
+            importFileInput.addEventListener('change', e => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = ev => {
+                    try {
+                        const parsed = JSON.parse(ev.target.result);
+                        if (!parsed || !Array.isArray(parsed.columns)) {
+                            throw new Error('Format invalide');
+                        }
+                        state = normalizeData(parsed);
+                        applyTheme(state.theme);
+                        saveState();
+                        render();
+                        showToast('Tableau JSON importé avec succès');
+                    } catch (err) {
+                        showToast('Fichier JSON invalide', true);
+                    }
+                };
+                reader.readAsText(file, 'utf-8');
+                importFileInput.value = '';
+            });
+
+            exportHtmlBtn.addEventListener('click', () => {
+                try {
+                    const clone = document.documentElement.cloneNode(true);
+                    const dataEl = clone.querySelector('#kando-embedded-data');
+                    if (dataEl) {
+                        dataEl.textContent = JSON.stringify(state).replace(/<\/script>/gi, '<\\/script>');
+                    }
+                    // Réinitialiser la modale si elle était ouverte
+                    const modalClone = clone.querySelector('#cardModal');
+                    if (modalClone) { modalClone.classList.add('hidden'); modalClone.classList.remove('flex'); }
+                    const dialogClone = clone.querySelector('#dialogModal');
+                    if (dialogClone) { dialogClone.classList.add('hidden'); dialogClone.classList.remove('flex'); }
+
+                    const htmlString = '<!DOCTYPE html>\n' + clone.outerHTML;
+                    triggerDownload('kando-tableau.html', htmlString, 'text/html;charset=utf-8');
+                    showToast('Export HTML autonome téléchargé');
+                } catch (err) {
+                    showToast("Erreur lors de l'export HTML", true);
+                }
+            });
+
+            // Raccourci clavier Échap pour fermer les modales
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape') {
+                    closeCardModal();
+                    closeDialog();
+                }
+            });
+
+            /* ======================================================================
+               INITIALISATION
+               ====================================================================== */
+            initDarkMode();
+            applyTheme(state.theme);
+            render();
+        })();
+    </script>
+
+</body></html>
